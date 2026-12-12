@@ -30,6 +30,7 @@ const browser = await chromium.launch()
 const viewport = { width: 390, height: 844 }
 const context = await browser.newContext({ baseURL: root, ignoreHTTPSErrors: true, viewport, hasTouch: true })
 const page = await context.newPage()
+page.setDefaultTimeout(10_000)
 const result = {
   clientTestedSha: git('rev-parse', 'HEAD'), backendTestedSha: manifest.head, backendDllSha256: dllHash,
   backendPublishManifestSha256: hash(manifestFile),
@@ -220,9 +221,30 @@ try {
   await page.getByRole('button', { name: 'Bỏ thay đổi và dùng bản hiện tại' }).click()
   await expect(save).toBeEnabled()
   assert.equal((await retrieve(ack.Id)).Entity.Revision, '3')
+  assert.equal(writes.filter(req => req.url().endsWith(sales + 'Update')).length, 2)
   record('MW-SAVE-02', 'A stale Update preserves local input and shows current data before explicit replacement', {
     status: conflict.status(), revisionSent: writes.at(-1).postDataJSON().Revision, currentRevision: '3',
     staleInput: '3,500001', currentQuantity: '4.000000', automaticUpdate: false,
+  })
+
+  const otherUnit = await create('MasterData/UnitMeasure', { Name: name('Box') })
+  await create('MasterData/ProductUnitConversion', {
+    ProductId: product, UnitMeasureId: otherUnit, FactorText: '2',
+  })
+  const taxId = await create('Settings/Tax', { Name: name('Tax'), PercentageText: '10' })
+  const taxOrder = await ok(await service('Create', { ...expected, TaxId: taxId }))
+  const unitOrder = await ok(await service('Create', {
+    ...expected, Lines: [{ ...expected.Lines[0], UnitMeasureId: otherUnit }],
+  }))
+  for (const [id, reason] of [[taxOrder.Id, 'Có thuế'], [unitOrder.Id, 'Đơn vị ngoài phạm vi mẫu']]) {
+    await page.goto(detail(id))
+    await expect(page.getByText(reason, { exact: true })).toBeVisible()
+    await expect(save).toHaveCount(0)
+  }
+  assert.equal((await retrieve(taxOrder.Id)).Entity.TaxId, taxId)
+  assert.equal((await retrieve(unitOrder.Id)).Lines[0].UnitMeasureId, otherUnit)
+  record('MW01C-READ-ONLY', 'Existing Drafts with tax or converted units are viewable with fields intact', {
+    taxDraftReadOnly: true, conversionDraftReadOnly: true, uiWrites: 0,
   })
 
   const denied = await service('Create', { ...expected, WarehouseId: deniedWarehouse })
@@ -249,6 +271,25 @@ try {
   await expect(save).toBeEnabled()
   record('MW01C-G05', 'Server rejects write outside scope or without permission/CSRF; editor hides input after revocation', {
     outsideWarehouse: denied.status(), invalidCsrf: csrf.status(), revokedCreate: revoked.status(), scopeLocked: true,
+  })
+
+  // Have MyWHMS reject a synthetic invalid reference and pass its real error to the browser.
+  await page.route(createRoute, async route => {
+    const response = await route.fetch({
+      maxRedirects: 0, maxRetries: 0,
+      postData: { ...route.request().postDataJSON(), CustomerId: 2_147_483_647 },
+    })
+    await route.fulfill({ response })
+  }, { times: 1 })
+  const validationResponse = page.waitForResponse(response => response.url().endsWith(sales + 'Create'))
+  await save.click()
+  const validation = await validationResponse
+  assert.equal((await validation.json()).Error.Code, 'InvalidSalesOrder')
+  await expect(page.getByRole('alert')).toContainText('dữ liệu chưa hợp lệ')
+  await expect(page.getByRole('button', { name: name('Customer') })).toBeVisible()
+  await expect(save).toBeEnabled()
+  record('MW01C-VALIDATION', 'A backend validation error preserves input and permits a new explicit Save', {
+    status: validation.status(), code: 'InvalidSalesOrder', inputRetained: true,
   })
 
   const beforeRecovery = writes.length
@@ -300,6 +341,50 @@ try {
   record('MW-SAVE-01', 'Commit then drop Create ACK; Retrieve proves commit and reconnect does not replay', {
     committedId: lostAck.Id, revision: committed.Entity.Revision, createAttempts: 1, saveLocked: true,
   })
+  await page.unroute(createRoute)
+
+  // Hold a second real ACK across a native MVC account switch in the same browser context.
+  await page.goto(newDraft)
+  await fillDraft()
+  let releaseObsolete
+  const holdObsolete = new Promise(resolve => { releaseObsolete = resolve })
+  let backendFinished
+  const obsolete = new Promise(resolve => { backendFinished = resolve })
+  let delivered
+  const deliveredObsolete = new Promise(resolve => { delivered = resolve })
+  await page.route(createRoute, async route => {
+    try {
+      const response = await route.fetch({ maxRedirects: 0, maxRetries: 0 })
+      backendFinished(await ok(response))
+      await holdObsolete
+      await route.fulfill({ response })
+    } finally { delivered() }
+  })
+  await save.click()
+  const obsoleteAck = await obsolete
+  const otherTab = await context.newPage()
+  try {
+    await otherTab.goto('/Account/Login?returnUrl=%2Fm%2F')
+    await otherTab.locator('input[name="Username"]').fill('mobile-test-2')
+    await otherTab.locator('input[name="Password"]').fill(passwords[2])
+    await otherTab.locator('#LoginPanel button[type="submit"]').click()
+    await otherTab.waitForURL('**/m/sales/orders')
+    await expect(page.getByRole('heading', { name: 'Tài khoản đã thay đổi' })).toBeVisible()
+    await page.getByRole('button', { name: 'Tiếp tục với tài khoản hiện tại' }).click()
+    await expect(page.getByRole('button', { name: 'Chọn kho' })).toBeVisible()
+    releaseObsolete()
+    await deliveredObsolete
+    assert.equal(new URL(page.url()).pathname, newDraft)
+    await expect(page.getByText('Đã lưu đơn nháp')).toHaveCount(0)
+    await expect(page.getByText(name('Customer'), { exact: true })).toHaveCount(0)
+    await expect(page.getByText('Chưa rõ kết quả lưu')).toHaveCount(0)
+    record('MW-SAVE-03 / MW-AUTH-02', 'A real Create ACK from the previous account cannot navigate or update the new editor', {
+      committedId: obsoleteAck.Id, currentRoute: newDraft, oldInputVisible: false, successToast: false,
+    })
+  } finally {
+    releaseObsolete()
+    await otherTab.close()
+  }
   assert.deepEqual(pageErrors, [])
 } finally {
   writeFileSync(process.env.MW01B_RESULT, JSON.stringify(result, null, 2) + '\n')
