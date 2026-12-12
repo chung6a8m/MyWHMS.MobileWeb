@@ -4,7 +4,7 @@ Read [docs/INDEX.md](docs/INDEX.md), [Owner decisions](docs/decisions/OWNER_DECI
 
 ## Scope and truthfulness
 
-- The initial repository is documentation only. Planned paths, commands, interfaces, bootstrap endpoints, CI and Caddy examples are not implemented evidence.
+- MW-00 was documentation only. MW-01A is OWNER_ACCEPTED / CLOSED for the frontend foundation and mock draft workflow; read [its closeout](docs/acceptance/MW-01A.md#closeout--2026-12-12) for exact evidence and limits. MW-BE-01 and MW-01B remain next planned integration increments. Planned bootstrap endpoints and Caddy examples are not implemented evidence; live integration and real-device readiness remain NOT_VERIFIED.
 - Owner-approved decisions and engineering defaults are separate in the decision register. Implement routine details within that scope; escalate actual business-policy changes, not ordinary coding choices.
 - Use one focused PR per increment. Do not auto-merge, deploy production, change DNS, or modify the backend repository without corresponding task authorization. A backend companion is a documented dependency, not permission to edit another repo.
 - English code identifiers; Vietnamese primary UX with a vi/en localization seam. Frontend source uses UTF-8 without BOM and LF; future PowerShell files use the declared editor settings.

@@ -13,6 +13,8 @@ Owner phê duyệt ngày **2026-12-12**:
 
 ## Chạy MW-01A
 
+MW-01A đã được Owner chấp nhận và closeout trong phạm vi demo ngày 2026-12-12 ([PR #2](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/2)). Live integration, Caddy và thiết bị thật chưa được kiểm chứng; xem [hồ sơ closeout](docs/acceptance/MW-01A.md#closeout--2026-12-12).
+
 Dùng Node **24.23.0** và npm **11.21.3**. Cài từ lockfile rồi mở bản demo.
 
 ```sh

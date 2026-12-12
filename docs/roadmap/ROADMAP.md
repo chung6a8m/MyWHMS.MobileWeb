@@ -1,6 +1,6 @@
 # Roadmap MyWHMS.MobileWeb
 
-Baseline hồ sơ: **2026-12-12**. Backend khảo sát: `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc, MW-01A đã có ứng dụng demo. Các increment tích hợp tiếp theo vẫn ở trạng thái **PLANNED**. Kết quả thực thi theo [hồ sơ MW-01A](../acceptance/MW-01A.md).
+Baseline hồ sơ: **2026-12-12**. Backend khảo sát: `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc; **MW-01A đã OWNER_ACCEPTED / CLOSED** trong phạm vi foundation và demo (PR #2). Các increment tích hợp tiếp theo vẫn ở trạng thái **PLANNED**. Kết quả thực thi theo [hồ sơ MW-01A](../acceptance/MW-01A.md).
 
 ## Mục tiêu sử dụng đầu tiên
 
@@ -9,7 +9,7 @@ Trên browser mobile, tài khoản thử có quyền phù hợp mở `/m/`, đă
 | Increment | Đầu ra xem được | Phụ thuộc | Gate trọng tâm |
 |---|---|---|---|
 | **MW-00** | Tài liệu kiến trúc, API/session, laptop, roadmap, acceptance và hướng dẫn agent được commit | Hai Owner decisions | Kiểm tra tài liệu; không runtime PASS |
-| **MW-01A** | UI mẫu độc lập: list/new/detail, popup lookup, editor; fixture rõ nhãn; toolchain/lockfile/CI tối thiểu | MW-00 | MW-G01, phần mô phỏng của G04/G06/G07/G08 |
+| **MW-01A** (CLOSED) | UI mẫu độc lập: list/new/detail, popup lookup, editor; fixture rõ nhãn; toolchain/lockfile/CI tối thiểu | MW-00 | MW-G01, phần mô phỏng của G04/G06/G07/G08 |
 | **MW-BE-01** | Backend companion: bootstrap JSON versioned, lookup/projection và permission mapping đã xác định; tài liệu backend đồng bộ | MW-00; PR riêng trong MyWHMS | MW-G03/G04/G05, regression backend liên quan |
 | **MW-01B** | Client đăng nhập, bootstrap và tra cứu dữ liệu thật qua cùng origin; Caddy dev profile | MW-01A + MW-BE-01 | MW-G02/G03/G04/G05, account cache |
 | **MW-01C** | Create/Update/Retrieve Draft thật; revision conflicts, unknown save outcome, hết phiên và dữ liệu đang nhập | MW-01B | MW-G04/G05/G06/G07 |
@@ -22,6 +22,8 @@ MW-02/03 là hướng phát triển, chưa phải danh sách chức năng đã p
 MW-G10 theo dõi bằng chứng của từng increment. Phạm vi rà soát MW-00 được ghi trong [hồ sơ MW-00](../acceptance/MW-00.md).
 
 ## MW-01A — foundation và UI mô phỏng
+
+**Closeout 2026-12-12:** Owner chấp nhận phạm vi demo tại PR #2 HEAD `d7da81ab8a379d72181613b574afad29b0d8282f`; main CI PASS tại merge commit `2e2820ed73f0d7746d157dcb2ace0febe1e48c67`. F02-01/F02-02 VERIFIED FIXED. [Hồ sơ closeout](../acceptance/MW-01A.md#closeout--2026-12-12). Mốc tiếp theo là MW-BE-01, rồi MW-01B; không tự mở rộng phạm vi hoặc sửa backend.
 
 Ứng dụng gồm shell dưới `/m/`, locale vi/en, danh sách đơn, tra cứu dạng popup và editor Draft. Bản demo có fixture với hai tài khoản và các tình huống tải/lỗi/forbidden/expired/unknown outcome. Bản live hiển thị trạng thái chưa kết nối. [Kế hoạch triển khai](../superpowers/plans/2026-12-12-mobile-foundation.md) · [Hồ sơ kiểm chứng](../acceptance/MW-01A.md).
 

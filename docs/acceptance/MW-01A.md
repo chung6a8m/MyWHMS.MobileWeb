@@ -65,3 +65,21 @@ Review ngày **2026-12-12** đánh giá HEAD `8210702515fd89ea3d3648d938253abdb4
 | CI cho candidate | Check `validate` chạy với SHA của từng candidate trên [PR #2](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/2/checks). |
 
 Phạm vi kiểm chứng bổ sung là frontend mô phỏng. Backend HTTP, SQL, Caddy, thiết bị thật và Owner acceptance giữ trạng thái `NOT_VERIFIED`.
+
+## Closeout — 2026-12-12
+
+**MW-01A: OWNER_ACCEPTED / CLOSED**, giới hạn ở foundation và luồng UI với fixture trong bộ nhớ trang. Owner phê duyệt merge [PR #2](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/2) tại HEAD chính xác `d7da81ab8a379d72181613b574afad29b0d8282f` và closeout trong phạm vi đã triển khai. [Owner acceptance](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/2#issuecomment-7647587321) · [Review vòng 2](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/2#pullrequestreview-6311752784). F02-01 và F02-02 VERIFIED FIXED; cả hai review threads đã resolved. Không còn finding chặn merge trong phạm vi review.
+
+| Bằng chứng / mốc | SHA thực tế | Kết quả và nguồn |
+|---|---|---|
+| Local runtime ban đầu | `7c795e2c7cff8a3b004d3dcd0c4084a18669ade2` | 16 unit / 9 Chromium; giữ nguyên artifact hashes và giới hạn ở trên. |
+| Local runtime sau fix | `30ad110ce7058c669c2a107ff103aa772db7129d` | 19 unit / 14 Chromium; hai build và smoke preview theo hồ sơ local ở trên. Delta tới final PR HEAD chỉ là receipt này. |
+| Reviewed / Owner-approved PR HEAD | `d7da81ab8a379d72181613b574afad29b0d8282f` | Static review + CI logs; không phải lần chạy local mới của reviewer. |
+| PR CI — synthetic merge | `fdad7badbe9d963f69db44bf4a81328c45b09b19` | [Run 48948004718](https://github.com/chung6a8m/MyWHMS.MobileWeb/actions/runs/48948004718), `validate` PASS; 19/19 unit, 14/14 Chromium. Base `a80d845f243322a022fbcfcb71e8306deb065de7`. |
+| Merge commit / main CI | `2e2820ed73f0d7746d157dcb2ace0febe1e48c67` | [Run 48948925340](https://github.com/chung6a8m/MyWHMS.MobileWeb/actions/runs/48948925340), `validate` PASS; raw logs xác nhận checkout đúng SHA, 19/19 unit, 14/14 Chromium, npm ci/typecheck/lint/live build/demo build thành công. |
+
+So sánh final PR HEAD với merge commit: không có file delta. Commit closeout kế tiếp chỉ đồng bộ tài liệu, không đổi runtime, toolchain, fixture hoặc tests; evidence runtime/CI trên giữ nguyên tested SHA, không gán sang commit tài liệu. Bằng chứng local được ghi theo hồ sơ triển khai; reviewer không chạy lại Windows/thiết bị thật.
+
+**Phạm vi chấp nhận:** SPA độc lập dưới `/m/`, toolchain/lockfile, demo list/new/detail, lookup, editor Draft và hành vi recovery mô phỏng, tách build demo/live, smoke Vite và CI frontend. Các gate đã thử một phần ghi đúng profile ở trên; ma trận gate tích hợp đầy đủ không chuyển thành PASS. Backend thật, SQL, Caddy/cookie/CSRF/same-origin, Android/iOS thật, release/rollback và production readiness vẫn `NOT_VERIFIED`. Không phê duyệt triển khai production, thêm chức năng nghiệp vụ hay sửa repo backend.
+
+**Tiếp theo:** MW-BE-01 (backend companion cần task/PR riêng trong MyWHMS), sau đó MW-01B (session/read integration). Xem [roadmap](../roadmap/ROADMAP.md).
