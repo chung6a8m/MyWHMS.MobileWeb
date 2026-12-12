@@ -7,13 +7,14 @@ import { useMessages } from '../../shared/i18n/messages'
 import { ReadState } from '../../shared/ui/ReadState'
 import { guardedRead } from '../session/session-store'
 
-export function useOrder(id: string, { enabled = true, compare = false } = {}) {
+export function useOrder(id: string, { enabled = true, compare = false, verifyOnMount = false } = {}) {
   const { gateway, session } = useMobile()
   const { generation } = useSession()
   const scope = useQueryScope()
   return useQuery({
     queryKey: [...scope, compare ? 'compare-order' : 'order', id],
     enabled,
+    ...(verifyOnMount ? { refetchOnMount: 'always' as const } : {}),
     ...(compare ? { staleTime: 0 } : {}),
     queryFn: ({ signal }) => guardedRead(session, generation, context => {
       if (!isInt64(id)) throw new GatewayError('NotFound')

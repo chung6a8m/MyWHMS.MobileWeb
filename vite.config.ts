@@ -2,14 +2,14 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import type { Connect, Plugin } from 'vite'
 
 const mobileBase = '/m/'
 const trialBackendRevision = 'a4e97dcfbf9cece6e669bac209683628fe7c45a2'
 const sha256 = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
-function artifactManifest(demo: boolean): Plugin {
+function artifactManifest(demo: boolean, draftRecovery: boolean): Plugin {
   return {
     name: 'mobile-build-manifest',
     apply: 'build',
@@ -39,6 +39,7 @@ function artifactManifest(demo: boolean): Plugin {
           mode: demo ? 'mock' : 'live',
           basePath: mobileBase,
           apiContractVersion: 'mobile-v1',
+          draftRecovery,
           targetBackendRevision: demo ? null : trialBackendRevision,
         }
         const buildId = sha256(JSON.stringify({ ...identity, files: fileHashes() }))
@@ -84,6 +85,7 @@ function mobileNavigation(): Plugin {
 
 export default defineConfig(({ mode }) => {
   const demo = mode === 'demo'
+  const draftRecovery = !demo && loadEnv(mode, process.cwd()).VITE_MW03_DRAFT_RECOVERY === 'true'
   return {
     base: mobileBase,
     appType: 'mpa',
@@ -91,6 +93,6 @@ export default defineConfig(({ mode }) => {
     server: { host: '127.0.0.1', port: 5173, strictPort: true },
     publicDir: false,
     build: { outDir: demo ? 'dist-demo' : 'dist', sourcemap: false },
-    plugins: [react(), mobileNavigation(), artifactManifest(demo)],
+    plugins: [react(), mobileNavigation(), artifactManifest(demo, draftRecovery)],
   }
 })

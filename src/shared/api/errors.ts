@@ -5,6 +5,7 @@ export type BlockedReason =
 export type ErrorCode = BlockedReason | 'BackendContractUnavailable' | 'ValidationError'
   | 'SalesOrderRevisionConflict' | 'NotFound' | 'ReadUnavailable'
   | 'InsufficientAvailableStock' | 'SalesOrderPendingDeliveries' | 'SalesOrderActionBlocked'
+  | 'DraftStorageUnavailable'
   | 'ProductNotPhysical' | 'SalesAmountOverflow' | 'InventoryBusy'
   | 'OutcomeUnknown' | 'Offline' | 'LoginRejected' | 'RateLimited'
 

@@ -15,9 +15,9 @@ Trên browser mobile, tài khoản thử có quyền phù hợp mở `/m/`, đă
 | **MW-01C** (CLOSED, Main CI PASS) | Create/Update/Retrieve Draft thật, xử lý xung đột phiên bản, chưa rõ kết quả lưu và hết phiên | MW-01B | MW-G04/G05/G06/G07 và phần phiên ghi của G03 |
 | **MW-01D** (CLOSED, Main CI PASS) | Static artifact, Caddy trial, release/rollback và stop/reopen đã nghiệm thu trong phạm vi laptop Windows loopback; thiết bị thật và target host còn NOT_VERIFIED. | MW-01C | MW-G02/G08/G09/G10 cùng smoke tích hợp |
 | **MW-02** (CLOSED, Main CI PASS) | Confirm, Cancel và Close đơn bán trên API hiện có, dùng dữ liệu tổng hợp | MW-01D + [OWN-MW-04](../decisions/OWNER_DECISIONS.md) | [Ca MW-02](../acceptance/MW-02.md) cho reservation, concurrency, quyền và recovery |
-| **MW-03** | Khôi phục nháp bền/PWA hoặc tính năng field sales nếu có yêu cầu | Sau mẫu; cần contract dữ liệu offline | Storage/account lifecycle, migration, synchronization tương ứng |
+| **MW-03** (SCOPE APPROVED) | Khôi phục bản nhập từ IndexedDB sau tải lại hoặc mở lại trang với dữ liệu tổng hợp | MW-02 + [OWN-MW-05](../decisions/OWNER_DECISIONS.md) | [Ca MW-03](../acceptance/MW-03.md) cho xác minh phiên/kho, hết hạn, revision, nhiều tab và khóa mất ACK |
 
-MW-03 cần chốt phạm vi riêng. Thử nghiệm MW-02 dùng quyền Warehouse hiện hành. Vai trò Sales riêng và rollout production cần Owner decision riêng.
+Thử nghiệm MW-02 và MW-03 dùng quyền Warehouse hiện hành. PWA, đồng bộ offline, các nghiệp vụ field sales, vai trò Sales riêng và rollout production cần quyết định riêng.
 
 MW-G10 theo dõi bằng chứng của từng increment. Phạm vi rà soát MW-00 được ghi trong [hồ sơ MW-00](../acceptance/MW-00.md).
 

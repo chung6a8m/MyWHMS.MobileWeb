@@ -10,6 +10,7 @@ Ngày ghi nhận: **2026-12-12**. Owner: Phạm Chung. Nguồn phê duyệt là 
 | OWN-MW-02 | React + TypeScript + Vite + Ant Design Mobile cho màn mẫu đầu tiên; giữ TanStack Router/Query | Không thay sang Ionic/Framework7 hoặc framework SPA khác khi triển khai mẫu. Đánh giá bằng luồng bán hàng cụ thể. |
 | OWN-MW-03 | Soạn và commit hồ sơ phục vụ triển khai vào repo MobileWeb | Phê duyệt công việc tài liệu và commit hiện tại; chưa phải nghiệm thu runtime hoặc lệnh triển khai production. |
 | OWN-MW-04 | MW-02 gồm Confirm, Cancel và Close theo API hiện có, nghiệm thu bằng dữ liệu tổng hợp | Dùng quyền và quy tắc kho hiện hành của MyWHMS. Owner đã chấp nhận phạm vi triển khai ngày 2026-12-13 tại HEAD `18c5b7fd43fb9528a023d6b11ea498ea95bdbb88`; [closeout MW-02](../acceptance/MW-02.md#closeout--2026-12-13). Không phê duyệt rollout production. |
+| OWN-MW-05 | MW-03 thử khôi phục bản nhập bằng IndexedDB sau khi tải lại hoặc đóng tab, dùng dữ liệu tổng hợp | Owner duyệt phạm vi và tiêu chí trong phiên giao việc ngày 2026-12-13. Xác minh lại tài khoản, quyền và kho. Nội dung hết hạn sau 24 giờ, có thể xóa, đối chiếu revision và giữ khóa khi chưa rõ kết quả ghi. [Nghiệm thu MW-03](../acceptance/MW-03.md). |
 
 ## Mặc định kỹ thuật được chọn để triển khai kế hoạch
 
@@ -31,7 +32,7 @@ Ngày ghi nhận: **2026-12-12**. Owner: Phạm Chung. Nguồn phê duyệt là 
 |---|---|
 | Vai trò Sales riêng và phạm vi khách hàng/đơn theo nhân viên | Backend baseline chưa cung cấp hợp đồng này. Không suy ra từ warehouse scope. Thiết kế và duyệt chính sách trước rollout cho người dùng thật. |
 | Giao hàng, xuất kho, thu tiền | Ngoài phạm vi MW-02. Confirm giữ hàng theo nghiệp vụ hiện hành của backend. |
-| IndexedDB, PWA, đồng bộ offline, tự phục hồi sau OS thu hồi tab | MW-03 tùy nhu cầu; cần thiết kế dữ liệu nhạy cảm, hết hạn, account binding và đối soát. |
+| PWA, đồng bộ offline, thử OS thu hồi tab trên thiết bị thật | MW-03 giới hạn ở khôi phục trên trình duyệt thử theo OWN-MW-05. Cần phạm vi riêng cho PWA và đồng bộ, cùng bằng chứng thiết bị trước khi tuyên bố hành vi thu hồi tab trên điện thoại. |
 | Đóng gói native, push, GPS, camera/barcode | Không kéo SDK/toolchain native vào mẫu hiện tại. |
 | Domain riêng, CORS, JWT/SSO, nhiều backend host | Chỉ đánh giá khi có yêu cầu mới. |
 | DNS thật, VPS, go-live và ngân sách thiết bị | Không thuộc commit này. Kiểm chứng đích triển khai và lệnh phát hành là bước riêng. |

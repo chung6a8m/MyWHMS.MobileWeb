@@ -36,6 +36,9 @@ jobs:
       - run: npm exec -- playwright install --with-deps --only-shell chromium
       - run: npm run test:e2e -- --project=chromium
       - run: npm run test:e2e:live -- --project=chromium
+      - run: npm run test:e2e:live -- --project=chromium
+        env:
+          VITE_MW03_DRAFT_RECOVERY: 'true'
       - name: Archive the live artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

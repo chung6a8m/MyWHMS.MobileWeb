@@ -33,11 +33,22 @@ export function useSaveDraft(userId: string, draftId: string, onSaved: (ack: Sav
     return { status: 'idle' }
   })
   const { mutateAsync } = useMutation({
-    mutationFn: ({ sent, generation }: { sent: DraftSubmission; generation: number }) => {
+    mutationFn: async ({ sent, generation }: { sent: DraftSubmission; generation: number }) => {
       if (!navigator.onLine) throw new GatewayError('Offline')
-      const context = session.ensureCanSave(sent.input, userId, generation)
+      session.ensureCanSave(sent.input, userId, generation)
       if (memory.orderAction(userId, draftId)) throw new GatewayError('SalesOrderActionBlocked')
-      if (!memory.beginSave(userId, draftId, sent.snapshot)) throw new GatewayError('OutcomeUnknown')
+      if (memory.hasUnconfirmedSave(userId, draftId)) throw new GatewayError('OutcomeUnknown')
+      if (!await memory.beginSave(userId, draftId, sent.snapshot, sent.input.WarehouseId)) {
+        throw new GatewayError('DraftStorageUnavailable')
+      }
+      let context
+      try {
+        if (!navigator.onLine) throw new GatewayError('Offline')
+        context = session.ensureCanSave(sent.input, userId, generation)
+      } catch (error) {
+        await memory.finishSave(userId, draftId, 'rejected')
+        throw error
+      }
       return gateway.mode === 'live' ? gateway.saveDraft(sent.input, context) : gateway.saveDraft(sent.input)
     },
     retry: false,
@@ -55,6 +66,14 @@ export function useSaveDraft(userId: string, draftId: string, onSaved: (ack: Sav
     const sent = structuredClone(submission)
     busy.current = true
     setState({ status: 'saving' })
+    try {
+      await send(sent, generation)
+    } finally {
+      busy.current = false
+    }
+  }
+
+  async function send(sent: DraftSubmission, generation: number) {
     let ack: SaveAck
     try {
       await session.preflightSave()
@@ -71,18 +90,17 @@ export function useSaveDraft(userId: string, draftId: string, onSaved: (ack: Sav
         setState({ status: 'outcomeUnknown' })
         return
       }
-      memory.clearUnconfirmed(userId, draftId)
-      if (code === 'SalesOrderRevisionConflict') memory.markConflict(userId, draftId)
+      await memory.finishSave(userId, draftId, code === 'SalesOrderRevisionConflict' ? 'conflict' : 'rejected')
+      if (!session.isCurrentGeneration(generation)) return
       setState({ status: 'rejected', code })
       if (sessionFailures.has(code) && (code !== 'AntiforgeryRejected' || gateway.mode === 'live')) {
         session.block(code as BlockedReason)
       }
       return
-    } finally {
-      busy.current = false
     }
     if (!session.isCurrentGeneration(generation)) return
-    memory.clearUnconfirmed(userId, draftId)
+    await memory.finishSave(userId, draftId, 'saved')
+    if (!session.isCurrentGeneration(generation)) return
     setState({ status: 'saved' })
     onSaved(ack, sent)
   }
