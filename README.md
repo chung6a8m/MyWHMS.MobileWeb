@@ -39,7 +39,7 @@ npm run build
 
 ## Chạy tích hợp với MyWHMS
 
-MW-01B đã **OWNER_ACCEPTED / CLOSED** ngày 2026-12-12, với Main CI PASS trong phạm vi đọc qua Caddy dev và dữ liệu tổng hợp. MW-01C bổ sung lưu Draft thật và xử lý lỗi lưu, đang chờ review. [Closeout MW-01B](docs/acceptance/MW-01B.md#closeout--2026-12-12) · [Kiểm chứng MW-01C](docs/acceptance/MW-01C.md).
+MW-01B đã **OWNER_ACCEPTED / CLOSED** ngày 2026-12-12, với Main CI PASS trong phạm vi đọc qua Caddy dev và dữ liệu tổng hợp. MW-01C đã **OWNER_ACCEPTED / CLOSED**, Main CI PASS, trong phạm vi lưu Draft thật qua Caddy dev và recovery trong tab. Tiếp theo là MW-01D (static artifact, Caddy trial, stop/reopen, rollback và thiết bị); chưa phải production readiness. [Closeout MW-01B](docs/acceptance/MW-01B.md#closeout--2026-12-12) · [Closeout MW-01C](docs/acceptance/MW-01C.md#closeout--2026-12-12).
 
 Khởi động MyWHMS với hợp đồng `mobile-v1`, chạy `npm run dev` và mở `/m/` qua Caddy. Đăng nhập qua MyWHMS bằng tài khoản thử có quyền theo kho để xem đơn, tra cứu khách hàng và sản phẩm, tạo hoặc sửa Draft dùng đơn vị cơ sở. Phần đang nhập chỉ được giữ trong tab còn sống. [Hướng dẫn Caddy dev](docs/engineering/DEPLOYMENT.md#4-hai-profile-dev-trên-laptop) · [Chạy lại kiểm chứng ghi](tests/integration/mw-01c/README.md).
 

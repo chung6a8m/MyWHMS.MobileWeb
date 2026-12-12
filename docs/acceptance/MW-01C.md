@@ -1,6 +1,6 @@
 # MW-01C — Ghi Draft và phục hồi trong tab
 
-**IMPLEMENTED / LOCAL_VERIFIED / REVIEW PENDING** trong phạm vi Caddy dev HTTPS loopback và dữ liệu tổng hợp. Kiểm chứng tập trung vào G03/G04/G05/G06/G07/G10. Bằng chứng login, routing và Caddy dev đã nghiệm thu ở MW-01B giữ SHA và phạm vi gốc. [Roadmap](../roadmap/ROADMAP.md) · [Ma trận nghiệm thu](ACCEPTANCE_MATRIX.md) · [Closeout MW-01B](MW-01B.md#closeout--2026-12-12).
+**OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi Caddy dev HTTPS loopback và dữ liệu tổng hợp. Kiểm chứng tập trung vào G03/G04/G05/G06/G07/G10. Bằng chứng login, routing và Caddy dev đã nghiệm thu ở MW-01B giữ SHA và phạm vi gốc. [Roadmap](../roadmap/ROADMAP.md) · [Ma trận nghiệm thu](ACCEPTANCE_MATRIX.md) · [Closeout MW-01B](MW-01B.md#closeout--2026-12-12).
 
 ## Kiểm chứng tích hợp ngày 2026-12-12
 
@@ -47,3 +47,24 @@ Create chưa có operation receipt. Danh sách chỉ hỗ trợ điều tra th�
 **F04-02.** Đã tính lại SHA-256 từ blob JSON đã commit và đối chiếu với bytes trong checkout. Bảng định danh ở trên ghi digest đủ 64 ký tự. JSON vẫn nguyên bytes và tiếp tục ghi client `fe62e5cf354cf166de5f8c5ea47499f6dcfcfdb1` cùng backend của lần chạy Caddy dev gốc. [Finding F04-02](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/4#discussion_r4898121137).
 
 Trên client `039299300b7d98d3a1efaf34be95154f5262340b`, typecheck, lint, 37/37 unit, 14/14 Chromium demo, 5/5 Chromium live fixture và hai build đều PASS. Manifest SHA-256 là `d545de603a9b2d04c3c37f3eb8f21d11306713c99efcd5c75d07b486cf0a5099` (live) và `791e4ad4ddc0db0328c5b969a6c62b6bba2e351e385319bec32b1ce07123225b` (demo). Vite cảnh báo bundle chính khoảng 526 kB sau minify.
+
+## Closeout — 2026-12-12
+
+**MW-01C: OWNER_ACCEPTED / CLOSED**, trong phạm vi Draft writes và recovery trong tab, dữ liệu tổng hợp trên laptop với Caddy dev HTTPS loopback. Owner phê duyệt merge [PR #4](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/4) tại HEAD chính xác `9252dd39653ea1442e13a1b1ae3d7d6658c1269b` và closeout trong phạm vi đã triển khai. [Owner acceptance](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/4#issuecomment-7650756171) · [Review vòng 1](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/4#pullrequestreview-6312410618) · [Review vòng 2](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/4#pullrequestreview-6312454595).
+
+F04-01 (đường recovery khi đơn chuyển read-only) và F04-02 (checksum evidence) **VERIFIED FIXED**, cả hai review threads đã resolve. Không còn finding chặn merge trong phạm vi review. Reviewer kiểm tra source, raw CI logs, regression tests và độc lập tính SHA-256 trên 4.339 bytes JSON đã commit, khớp `5e3c76d8dd3e1e518ccec939a135eac71cff0069926a098006e8ac28a7ada1b3`; JSON không đổi so với vòng 1. Reviewer không trực tiếp chạy lại laptop hoặc tái tính hash publish/build backend.
+
+| Bằng chứng | SHA thực tế | Kết quả và giới hạn |
+|---|---|---|
+| Backend qualification / Main CI | `a4e97dcfbf9cece6e669bac209683628fe7c45a2` | Reuse artifact và backend qualification MW-BE-01/MW-01B; giữ [receipt backend](MW-BE-01.md) và [provenance publish](MW-01B.md). |
+| Client real integration / LocalDB | `fe62e5cf354cf166de5f8c5ea47499f6dcfcfdb1` | 10/10 ca Caddy dev với backend trên, 37/37 unit, 14/14 demo, 2/2 live fixture, typecheck/lint và hai build theo hồ sơ local. [JSON](evidence/mw-01c-runtime.json) · [Runner](../../tests/integration/mw-01c/README.md). |
+| Client incremental requalification F04-01 | `039299300b7d98d3a1efaf34be95154f5262340b` | Theo hồ sơ local: 37/37 unit, 14/14 demo, 5/5 live fixture (3 ca mới), typecheck/lint/hai build. Fixture HTTP, không phải real integration rerun. |
+| Reviewed / Owner-approved PR HEAD | `9252dd39653ea1442e13a1b1ae3d7d6658c1269b` | Review vòng 2; delta từ 03929930 chỉ receipt Markdown. |
+| PR CI merge candidate | `c05ce1d55f0013f4ecf691da01483c9d9a248d9e` | [Run 48964191225](https://github.com/chung6a8m/MyWHMS.MobileWeb/actions/runs/48964191225), validate job 150600106673 PASS; log checkout candidate của approved HEAD vào base d6dfc7f413af7062e431e8e0ecc1f09b0246b02e; 37/37 unit, 14/14 demo, 5/5 live fixture, npm ci/typecheck/lint/hai build PASS. |
+| Merge commit / Main CI | `02cc8553fc9fd772f0a91aa014d3ff5959ea35b8` | [Run 48968847082](https://github.com/chung6a8m/MyWHMS.MobileWeb/actions/runs/48968847082), validate job 150614802011 PASS; raw logs xác nhận checkout đúng SHA, 37/37 unit, 14/14 demo, 5/5 live fixture, npm ci/typecheck/lint/hai build PASS. |
+
+So sánh final PR HEAD với merge commit: không có file delta. Incremental requalification giữ evidence gốc cho phần không đổi (transport, backend, fixture host, LocalDB, precision, Create/Update và các kiểm tra nghiệp vụ gốc); phần recovery view/permission checks bị ảnh hưởng được kiểm chứng bằng 3 regression fixtures bổ sung. Không tuyên bố 10/10 real integration đã chạy trên approved HEAD hoặc merge commit. Commit closeout chỉ đồng bộ Markdown; không thay runtime, toolchain, runner, tests hay bytes evidence.
+
+**Phạm vi chấp nhận:** Create/Update/Retrieve Draft thật theo contract mobile-v1, precision string, revision conflict, read-only restrictions, khóa ghi và bảo toàn input trong tab khi lỗi, hết phiên, đổi tài khoản hoặc mất ACK; không tự replay/queue writes, không có reservation/ledger trong ca LocalDB đã đối chiếu. G03/G04/G05/G06/G07/G10 chỉ nghiệm thu phần áp dụng của increment, không chuyển toàn bộ gate thành PASS. Create chưa có operation receipt; input và unknown-save lock không bền qua reload hoặc tab eviction. Static Caddy artifact, CA trust trên thiết bị, stop/reopen toàn môi trường (MW-PERSIST-01), release/rollback, Android/iOS thật và production Sales policy tiếp tục **NOT_VERIFIED**. Không phê duyệt production rollout.
+
+**Tiếp theo:** MW-01D — static artifact, Caddy trial, stop/reopen, release/rollback và thiết bị theo [roadmap](../roadmap/ROADMAP.md). Lập impact plan và PR riêng; giữ dữ liệu thử và evidence đã nghiệm thu.

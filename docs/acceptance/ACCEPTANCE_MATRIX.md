@@ -44,7 +44,7 @@ Các ca dưới đây bổ sung tiêu chí cho gate, không yêu cầu chạy m�
 | MW-01A | **OWNER_ACCEPTED / CLOSED** trong phạm vi demo; MW-G01, phần mô phỏng của G04/G06/G07/G08 và routing Vite của G02. [Closeout và provenance](MW-01A.md#closeout--2026-12-12). Bằng chứng API thật thuộc các increment tích hợp. |
 | MW-BE-01 | **OWNER_ACCEPTED / MERGED**, LOCAL_VERIFIED cho backend trial, PR CI và Main CI VERIFIED. Có bằng chứng backend cho một phần G03/G04/G05/G10. [Receipt](MW-BE-01.md). |
 | MW-01B | **OWNER_ACCEPTED / CLOSED**; LOCAL_VERIFIED cho profile Caddy dev/read integration và CI_VERIFIED cho frontend (PR/Main). G02/G03/G04/G05/G10 trong phạm vi đọc; 14/14 ca runtime tổng hợp, F03-01/F03-02 VERIFIED FIXED. [Closeout](MW-01B.md#closeout--2026-12-12). Ghi thật, static artifact, thiết bị thật và production Sales policy chưa được nghiệm thu. |
-| MW-01C (IMPLEMENTED / REVIEW PENDING) | Draft thật và recovery qua Caddy dev trong phạm vi G03/G04/G05/G06/G07/G10. [Hồ sơ từng ca và giới hạn](MW-01C.md). |
+| MW-01C | **OWNER_ACCEPTED / CLOSED**; LOCAL_VERIFIED cho 10/10 ca real integration Caddy dev và CI_VERIFIED (PR/Main) cho frontend; F04-01/F04-02 VERIFIED FIXED, 5/5 live fixture sau fix. Chỉ nghiệm thu phần áp dụng của G03/G04/G05/G06/G07/G10. Real integration và fixture regression giữ SHA riêng. Static artifact, stop/reopen, rollback, thiết bị thật và production Sales policy còn NOT_VERIFIED. [Closeout](MW-01C.md#closeout--2026-12-12). |
 | MW-01D | Bản build qua Caddy, laptop/thiết bị và release: G02/G08/G09; smoke lại G03/G06/G07 trên artifact bàn giao. |
 | MW-02 / MW-03 | Confirm và durable drafts/PWA là increment sau; phải bổ sung acceptance trước triển khai. |
 

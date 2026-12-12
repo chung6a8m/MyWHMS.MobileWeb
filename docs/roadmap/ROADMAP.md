@@ -1,6 +1,6 @@
 # Roadmap MyWHMS.MobileWeb
 
-Baseline hồ sơ **2026-12-12**. Backend khảo sát tại `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc. MW-01A đã **OWNER_ACCEPTED / CLOSED** trong phạm vi demo, MW-BE-01 đã **MERGED / MAIN CI VERIFIED**. MW-01B đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi tích hợp đọc qua Caddy dev. MW-01C đã triển khai và chờ review. [Hồ sơ MW-01A](../acceptance/MW-01A.md) · [Hồ sơ MW-01B](../acceptance/MW-01B.md) · [Hồ sơ MW-01C](../acceptance/MW-01C.md).
+Baseline hồ sơ **2026-12-12**. Backend khảo sát tại `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc. MW-01A đã **OWNER_ACCEPTED / CLOSED** trong phạm vi demo, MW-BE-01 đã **MERGED / MAIN CI VERIFIED**. MW-01B đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi tích hợp đọc qua Caddy dev. MW-01C đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi ghi Draft thật qua Caddy dev và recovery trong tab. Tiếp theo là MW-01D. [Hồ sơ MW-01A](../acceptance/MW-01A.md) · [Hồ sơ MW-01B](../acceptance/MW-01B.md) · [Hồ sơ MW-01C](../acceptance/MW-01C.md).
 
 ## Mục tiêu sử dụng đầu tiên
 
@@ -12,8 +12,8 @@ Trên browser mobile, tài khoản thử có quyền phù hợp mở `/m/`, đă
 | **MW-01A** (CLOSED) | UI mẫu độc lập: list/new/detail, popup lookup, editor; fixture rõ nhãn; toolchain/lockfile/CI tối thiểu | MW-00 | MW-G01, phần mô phỏng của G04/G06/G07/G08 |
 | **MW-BE-01** (OWNER_ACCEPTED / MERGED / MAIN CI VERIFIED) | Backend companion: bootstrap JSON versioned, lookup/projection và permission mapping đã xác định; tài liệu backend đồng bộ | MW-00; PR riêng trong MyWHMS | MW-G03/G04/G05, regression backend liên quan |
 | **MW-01B** (CLOSED, Main CI PASS) | Client đăng nhập, bootstrap và tra cứu dữ liệu thật qua cùng origin; Caddy dev profile | MW-01A + MW-BE-01 | MW-G02/G03/G04/G05, account cache |
-| **MW-01C** (IMPLEMENTED / REVIEW PENDING) | Create/Update/Retrieve Draft thật, xử lý xung đột phiên bản, chưa rõ kết quả lưu và hết phiên | MW-01B | MW-G04/G05/G06/G07 và phần phiên ghi của G03 |
-| **MW-01D** | Static artifact, Caddy trial, release/rollback, stop/reopen, browser/thiết bị thật và hồ sơ mẫu hoàn chỉnh | MW-01C | MW-G02/G08/G09/G10; tổng hợp mọi gate áp dụng |
+| **MW-01C** (CLOSED, Main CI PASS) | Create/Update/Retrieve Draft thật, xử lý xung đột phiên bản, chưa rõ kết quả lưu và hết phiên | MW-01B | MW-G04/G05/G06/G07 và phần phiên ghi của G03 |
+| **MW-01D** (NEXT) | Static artifact, Caddy trial, release/rollback, stop/reopen, browser/thiết bị thật và hồ sơ mẫu hoàn chỉnh | MW-01C | MW-G02/G08/G09/G10; tổng hợp mọi gate áp dụng |
 | **MW-02** | Mở rộng nghiệp vụ Sales đã được chọn: có thể gồm Confirm/cancel/close và quyền Sales riêng | Sau mẫu; cần chốt phạm vi nghiệp vụ | Gate hiện hữu + reservation/concurrency/security tương ứng |
 | **MW-03** | Khôi phục nháp bền/PWA hoặc tính năng field sales nếu có yêu cầu | Sau mẫu; cần contract dữ liệu offline | Storage/account lifecycle, migration, synchronization tương ứng |
 
@@ -51,6 +51,8 @@ Không cần BFF/JWT để thực hiện companion này. HTTPS/forwarded-header 
 Profile live dùng transport `mobile-v1` cùng origin qua Caddy và giữ chính xác DTO chuỗi. Người dùng đăng nhập qua MVC, xem danh sách/chi tiết đơn và thử tra cứu kho/khách hàng/sản phẩm trong màn xem trước. Màn demo chạy bằng lệnh riêng. Lưu Draft thật thuộc MW-01C. [Hồ sơ kiểm chứng MW-01B](../acceptance/MW-01B.md) · [Caddy dev](../engineering/DEPLOYMENT.md#4-hai-profile-dev-trên-laptop).
 
 ## MW-01C — lưu Draft và phục hồi
+
+**Closeout 2026-12-12:** Owner phê duyệt [PR #4](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/4) tại HEAD `9252dd39653ea1442e13a1b1ae3d7d6658c1269b`; Main CI PASS tại merge `02cc8553fc9fd772f0a91aa014d3ff5959ea35b8`. F04-01/F04-02 VERIFIED FIXED. Local real integration 10/10 tại client `fe62e5cf354cf166de5f8c5ea47499f6dcfcfdb1` với backend `a4e97dcfbf9cece6e669bac209683628fe7c45a2`; local hồi quy fixture sau fix tại `039299300b7d98d3a1efaf34be95154f5262340b` (5/5 live fixture, gồm 3 ca mới). Không gán real integration PASS cho HEAD mới. [Hồ sơ closeout](../acceptance/MW-01C.md#closeout--2026-12-12). Tiếp theo MW-01D, không tự mở rộng sang Confirm, durable offline drafts hoặc rollout.
 
 Client gửi Create/Update theo DTO phẳng, khóa editor khi đang lưu và giữ input trong tab theo account và ID đơn. Sau ACK hợp lệ, màn chi tiết lấy bản server qua Retrieve. Khi xung đột revision, người dùng xem bản hiện tại và quyết định có bỏ phần đang nhập để dùng bản server hay không. Khi mất ACK, client giữ trạng thái **Chưa rõ kết quả lưu** và khóa gửi lại trong tab. Với Create, danh sách chỉ hỗ trợ đối chiếu thủ công vì API chưa có định danh cho lần lưu. [API](../engineering/API_CONTRACT.md#3-adapter-lỗi-và-tương-thích) · [Bằng chứng MW-01C](../acceptance/MW-01C.md).
 
