@@ -1,6 +1,6 @@
 # Mục lục triển khai
 
-Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER_ACCEPTED / CLOSED)**, backend **MW-BE-01 (Main CI PASS)**, tích hợp đọc **MW-01B (OWNER_ACCEPTED / CLOSED; Main CI PASS)** và ghi Draft **MW-01C (OWNER_ACCEPTED / CLOSED; Main CI PASS)**. Increment tiếp theo là MW-01D.
+Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER_ACCEPTED / CLOSED)**, backend **MW-BE-01 (Main CI PASS)**, tích hợp đọc **MW-01B (OWNER_ACCEPTED / CLOSED; Main CI PASS)**, ghi Draft **MW-01C (OWNER_ACCEPTED / CLOSED; Main CI PASS)** và trial tĩnh **MW-01D (LOCAL_VERIFIED trên Windows loopback)**.
 
 | Tài liệu | Nội dung cần dùng |
 |---|---|
@@ -19,6 +19,7 @@ Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER
 | [MW-BE-01 receipt](acceptance/MW-BE-01.md) | Backend companion đã merge, provenance, quyền trial, Main CI và giới hạn |
 | [MW-01B receipt và closeout](acceptance/MW-01B.md#closeout--2026-12-12) | Client live, Caddy dev, kiểm chứng đọc, session, kho, provenance và Owner acceptance |
 | [MW-01C receipt và closeout](acceptance/MW-01C.md#closeout--2026-12-12) | Ghi Draft, precision, xung đột, khóa phiên/quyền, mất ACK và bằng chứng Caddy dev |
+| [MW-01D receipt](acceptance/MW-01D.md) | Artifact tĩnh, release/rollback, stop/reopen, Chromium mô phỏng và gate còn chờ |
 | [Documentation baseline](acceptance/MW-00.md) | Phạm vi đối chiếu và kiểm tra cho commit tài liệu |
 
 ## Cách đọc trạng thái

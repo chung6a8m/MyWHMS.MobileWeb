@@ -1,6 +1,6 @@
 # Triển khai độc lập, cùng origin
 
-MW-01B cung cấp profile Caddy dev cho session và đọc dữ liệu. Profile artifact, phát hành và rollback thuộc MW-01D. Quyết định repo/build/deploy riêng và Caddy cùng origin đã được Owner chốt trong [Owner decisions](../decisions/OWNER_DECISIONS.md).
+MW-01B cung cấp profile Caddy dev. MW-01D bổ sung profile Caddy tĩnh và quy trình phát hành, rollback cho trial trên laptop. Quyết định repo/build/deploy riêng và Caddy cùng origin được ghi trong [Owner decisions](../decisions/OWNER_DECISIONS.md).
 
 ## 1. Phân phối request
 
@@ -18,49 +18,25 @@ Vite production `base: '/m/'`; TanStack Router `basepath: '/m'`. Không ghi hai 
 
 Static shell có thể tải khi chưa đăng nhập; dữ liệu nghiệp vụ chỉ tải sau bootstrap/account binding. Không copy cookie, secret hay dữ liệu doanh nghiệp vào artifact.
 
-## 2. Ví dụ phân luồng Caddy cho bản build
+## 2. Chạy Caddy trial trên laptop
 
-Domain, cổng và đường dẫn dưới đây đều là placeholder. Trước sử dụng phải kiểm tra bằng Caddy đã pin, dựng môi trường thử và chạy routing matrix. Chưa cung cấp file Caddy thực thi ở commit tài liệu này.
+Dùng Node **24.23.0**, npm **11.21.3** và Caddy **2.11.2**. Kiểm tra SHA-512 của gói Caddy theo checksum release trước khi giải nén. Khởi động MyWHMS từ bản publish có provenance `mobile-v1`, với workspace trial hiện có và cổng loopback thực tế. Giữ lại workspace khi dừng host. [Caddy v2.11.2](https://github.com/caddyserver/caddy/releases/tag/v2.11.2) · [Chạy lại kiểm chứng MW-01D](../../tests/integration/mw-01d/README.md).
 
-```caddyfile
-whms.example.com {
-    encode zstd gzip
+Từ checkout sạch chạy `npm run build`, hoặc tải artifact live do CI tạo. Thay đường dẫn và cổng trong ví dụ bằng giá trị thực tế. Dùng thư mục trial nằm ngoài artifact, trên cùng ổ đĩa cục bộ cho `current`, `releases` và `shared`.
 
-    redir /m /m/?{query} 308
-
-    handle_path /m/* {
-        root * /srv/mywhms-mobile/current
-
-        handle /assets/* {
-            root * /srv/mywhms-mobile/shared
-            header Cache-Control "public, max-age=31536000, immutable"
-            file_server
-        }
-
-        @navigation {
-            method GET HEAD
-            header Accept *text/html*
-            not path *.js *.css *.map *.json *.png *.jpg *.svg *.ico *.woff *.woff2 *.webmanifest
-        }
-        handle @navigation {
-            header Cache-Control "no-cache"
-            try_files {path} /index.html
-            file_server
-        }
-
-        handle {
-            header Cache-Control "no-cache"
-            file_server
-        }
-    }
-
-    handle {
-        reverse_proxy 127.0.0.1:5000
-    }
-}
+```powershell
+$mobileTrial = '.local/mobile-trial'
+$backendManifest = 'C:/path/to/publish-provenance.json'
+$caddy = 'C:/path/to/caddy.exe'
+npm run trial -- activate dist $mobileTrial $backendManifest
+npm run trial -- serve $caddy $mobileTrial http://127.0.0.1:8080 5181
 ```
 
-`current` chứa HTML/public files của bản đang chọn; `shared/assets` chứa file fingerprint từ các bản còn được hỗ trợ. Đầu vào build phải giữ mọi bundle/chunk bên trong `assets/`. Nếu thêm loại public asset, cập nhật matcher cùng test để request file thiếu không nhận HTML. Không bật directory browsing. Không cấu hình proxy retry cho các lệnh ghi. Cấu hình này áp dụng mẫu SPA/static/proxy trong tài liệu Caddy, bổ sung chính sách cache/retention của dự án. (S4–S5)
+Mở [http://127.0.0.1:8080/m/](http://127.0.0.1:8080/m/). Launcher kiểm tra phiên bản Caddy, chạy `validate`, rồi chạy Caddy foreground. Dừng Caddy bằng Ctrl+C trong terminal đó, sau đó dừng MyWHMS bằng cơ chế của host. Chạy lại cả hai với cùng thư mục trial, workspace và LocalDB để mở Draft đã lưu. Vite không tham gia profile này.
+
+Thay origin bằng `https://127.0.0.1:8443` để thử TLS loopback, với forwarded headers được bật trên backend và proxy loopback được tin cậy. Caddy không tự cài CA. Thử riêng với browser tin CA nội bộ để kiểm chứng trust. `serve` giới hạn ở loopback; ca thiết bị cần origin LAN HTTPS có chủ đích theo [bước kiểm tra thiết bị](../../tests/integration/mw-01d/README.md#kiểm-tra-thiết-bị-thật).
+
+[Caddyfile.trial](../../Caddyfile.trial) chỉ trả HTML cho `/m/index.html` hoặc navigation GET/HEAD nhận HTML trên route mobile không có phần tên file. `/m/assets/*` chỉ phục vụ JS/CSS đã fingerprint, thiếu file trả 404 và không nhận cache immutable. Các path bên ngoài `/m/` đi tới MyWHMS. `current` chỉ chứa HTML hoạt động. Công cụ build từ chối thêm public file hoặc sourcemap vào schema artifact hiện tại. Khi bổ sung loại asset, cập nhật matcher và test cùng lúc. (S4–S5)
 
 ## 3. HTTPS, cookie và đăng nhập
 
@@ -104,15 +80,21 @@ Có thể dùng HTTP loopback để thử chức năng với trial hiện tại;
 
 ## 5. Artifact, cập nhật và rollback
 
-Build CI tạo artifact bất biến gồm `dist` và manifest: frontend commit, lockfile hash, toolchain thực tế, build ID, base path, backend/API contract được kiểm chứng. Không đưa `.env.local`, token, source map riêng tư hay log dữ liệu nghiệp vụ vào gói phát hành. Giá trị `VITE_*` được coi là công khai.
+Build CI lưu artifact `mywhms-mobile-<sha>` gồm `index.html`, `assets/` và `manifest.json`. Manifest ghi client commit, trạng thái checkout, lockfile, toolchain, build ID, base path, SHA-256 từng file và backend revision đích với hợp đồng `mobile-v1`. Cặp backend/artifact đã chạy được xác nhận riêng trong receipt. Giá trị `VITE_*` được coi là công khai.
 
-Deploy chuẩn bị thư mục release mới, xác minh checksum, đưa assets vào kho chung theo thao tác chỉ thêm, rồi chuyển con trỏ release theo thao tác nguyên tử đã kiểm chứng trên hệ điều hành đích. Không ghi đè file đang phục vụ. Nếu tên asset đã tồn tại nhưng checksum khác, dừng deploy. Rollback chọn lại HTML/public files của release trước; chỉ thực hiện khi backend contract còn tương thích.
+`activate` kiểm tra provenance backend đích, chế độ live, checkout sạch, layout, từng checksum và build ID. Script lưu release tại `releases/<buildId>` rồi thêm các bundle vào `shared/assets`. Nếu cùng tên mà khác bytes, lệnh dừng trước khi đổi HTML. NTFS cục bộ đã kiểm chứng hard link chỉ thêm file và rename cùng thư mục để thay `current/index.html` bằng file đã chuẩn bị. Có thể chạy lại cùng lệnh nếu bộ đọc hoặc trình quét khóa file đúng lúc đổi release. Caddy giữ nguyên tiến trình trong lúc chuyển.
 
-Giữ assets của release hiện tại, release rollback và mọi release còn trong cửa sổ hỗ trợ tab đang mở; không chỉ giữ thư mục cũ ngoài đường dẫn Caddy phục vụ. Trước thử nghiệm, ghi cửa sổ hỗ trợ và danh sách release được giữ vào manifest vận hành. Tab quá cũ nhận thông báo cập nhật có kiểm soát; không tự reload khi có form chưa lưu. Mẫu đầu chưa cài service worker nên không có thêm tầng cache/offline.
+Trong trial, giữ mọi release đã stage và toàn bộ assets phục vụ tab cũ đến khi kết thúc trial. `manifest.json` trong từng release ghi danh sách file đã giữ. Thao tác sau kích hoạt lại release trước sau khi đối chiếu provenance của backend đang dùng.
+
+```powershell
+npm run trial -- activate "$mobileTrial/releases/<buildId-truoc>" $mobileTrial $backendManifest
+```
+
+HTML có `Cache-Control: no-store`. Tab đang mở kiểm tra build ID khi trở lại foreground và mỗi phút khi đang hiển thị. Khi build đổi, banner nhắc hoàn tất đơn trước khi tải lại trang thủ công. Nếu chunk mất, router hiển thị lỗi và giữ nguyên document. Mẫu hiện tại không dùng service worker.
 
 ## 6. Bằng chứng cần có ở MW-01D
 
-Routing matrix phải gồm `/m`, query/redirect, deep link/reload, JS/CSS thật, asset thiếu, login assets, API 401/403/409, backend ngừng hoạt động và HMR. Thử deploy khi tab cũ chưa tải lazy chunk; thử rollback; bảo toàn bản nháp đang nhập. Ghi cả frontend SHA, backend SHA, Caddy/Vite versions, profile, HTTP/HTTPS, browser/device và artifact hash. [Bằng chứng dev MW-01B](../acceptance/MW-01B.md) · [Gate artifact và thiết bị](../acceptance/ACCEPTANCE_MATRIX.md).
+Routing matrix gồm `/m`, query/redirect, deep link/reload, JS/CSS thật, asset thiếu, login assets, API 401/403/409 và backend ngừng hoạt động. WebSocket HMR áp dụng cho profile dev. Kiểm chứng phát hành tải lazy chunk cũ sau khi chuyển release, rollback rồi mở lại route và giữ bản đang nhập trong tab. [Bằng chứng dev MW-01B](../acceptance/MW-01B.md) · [Hồ sơ trial MW-01D](../acceptance/MW-01D.md).
 
 ## Nguồn
 

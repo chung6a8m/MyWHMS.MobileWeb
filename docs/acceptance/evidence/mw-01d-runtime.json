@@ -1,0 +1,204 @@
+{
+  "timestampUtc": "2026-12-12T11:43:11.144Z",
+  "backendRevision": "a4e97dcfbf9cece6e669bac209683628fe7c45a2",
+  "backendDllSha256": "b2c9b5c840043d8dcd33020501f9aa75a1eab29e41b6c0638a98eef8b7418825",
+  "backendManifestSha256": "1b96a61cafd1b8310adf7b1bc9db624d69fb0d25b135fbd986b5f9fdb3fbc3fe",
+  "clientLockSha256": "b0d96fdf3a8187359a064981ff7895403bd58599b0f3d4dfc49875eff68eac44",
+  "node": "24.23.0",
+  "npm": "11.21.3",
+  "vite": "8.4.2",
+  "os": "win32 10.0.26300",
+  "runtimeVersion": "10.0.16",
+  "sqlVersion": "15.0.4382.1",
+  "caddy": "v2.11.2 h1:iOlpsSiSKqEW+SIXrcZsZ/NO74SzB/ycqqvAIEfIm64=",
+  "browser": "Chromium 160.0.8195.19",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "origins": [
+    "http://127.0.0.1:18080",
+    "https://127.0.0.1:18443"
+  ],
+  "browserIgnoresLocalCertificateErrors": true,
+  "fixture": "MyWhmsMobileB_Trial on MSSQLLocalDB; synthetic customer/product and scoped regular account",
+  "builds": [
+    {
+      "clientRevision": "f8f220d42c260189eb67a5a3426d00a84d4df643",
+      "buildId": "3825d5c272ec4628920bc5969c8c75f53a81008f3b49669fe25145ebf7ee90ec",
+      "manifestSha256": "30b17d81934648c5f566739930fa7d8c3d75a8a8ad216c520e6b10bd2097c36a",
+      "indexSha256": "baad6df3135ebebc134526b8e0dccbba2f43129f7aeeffe173f13f54db1e2807"
+    },
+    {
+      "clientRevision": "0c5f37ec93b746544ee7936a80098ddc4de8fdd0",
+      "buildId": "fa7da682873e52641016dad6dfd81e79752e09bfbc1f7bf0b20e5594f1527e75",
+      "manifestSha256": "da066abd2551b70cd27a356bc3341cabf23d51d4e7f00cef956720f5fedf7cd6",
+      "indexSha256": "f58cb39c73b0b52d685fb922ad7d4b75876ab58735a04b1b960967f28495e5de"
+    }
+  ],
+  "cases": [
+    {
+      "id": "MW01D-ROUTING-HTTP",
+      "result": "PASS",
+      "expected": "Static navigation, missing files, exact JS/CSS, uncached API errors and native login module",
+      "observed": {
+        "origin": "http://127.0.0.1:18080",
+        "redirects": [
+          "/m/",
+          "/m/?return=%2Fm%2F&lang=vi&lang=en"
+        ],
+        "navigation": [
+          200,
+          200,
+          404,
+          404
+        ],
+        "missingAssets": 404,
+        "missingApi": 404,
+        "bootstrap": 401,
+        "mvcModule": 200,
+        "secureCsrf": false
+      }
+    },
+    {
+      "id": "MW01D-ROUTING-HTTPS",
+      "result": "PASS",
+      "expected": "Static navigation, missing files, exact JS/CSS, uncached API errors and native login module",
+      "observed": {
+        "origin": "https://127.0.0.1:18443",
+        "redirects": [
+          "/m/",
+          "/m/?return=%2Fm%2F&lang=vi&lang=en"
+        ],
+        "navigation": [
+          200,
+          200,
+          404,
+          404
+        ],
+        "missingAssets": 404,
+        "missingApi": 404,
+        "bootstrap": 401,
+        "mvcModule": 200,
+        "secureCsrf": true
+      }
+    },
+    {
+      "id": "MW01D-PROXY-403",
+      "result": "PASS",
+      "expected": "Preserve a JSON 403 and session header through Caddy",
+      "observed": {
+        "status": 403,
+        "upstream": "HTTP fixture"
+      }
+    },
+    {
+      "id": "MW01D-SESSION",
+      "result": "PASS",
+      "expected": "Real native login returns to the static deep link, secure cookies and bound bootstrap",
+      "observed": {
+        "nativeReturn": "/m/sales/orders/new",
+        "secureAuth": true,
+        "secureCsrf": true,
+        "version": "mobile-v1",
+        "wrongAccountStatus": 409
+      }
+    },
+    {
+      "id": "MW01D-WRITE",
+      "result": "PASS",
+      "expected": "Static client creates two precise lines, updates with revision, then reads the saved draft",
+      "observed": {
+        "Id": "9007199254741014",
+        "Revision": "2",
+        "State": 1,
+        "lines": [
+          {
+            "LineId": "1",
+            "Quantity": "2.125001",
+            "UnitPrice": "9999999999999.999999"
+          },
+          {
+            "LineId": "2",
+            "Quantity": "1.000000",
+            "UnitPrice": "9999999999999.999999"
+          }
+        ],
+        "writes": 2
+      }
+    },
+    {
+      "id": "MW01D-REJECT-ARTIFACT",
+      "result": "PASS",
+      "expected": "Incompatible backend, bad checksum and conflicting immutable asset leave old HTML active",
+      "observed": {
+        "rejected": 3
+      }
+    },
+    {
+      "id": "MW01D-RELEASE-ROLLBACK",
+      "result": "PASS",
+      "expected": "Old lazy chunk loads after switch, release notice preserves dirty editor, deep link survives rollback",
+      "observed": {
+        "oldChunk": "assets/sales-order-new-twU2ZrTo.js",
+        "oldChunkRequests": 1,
+        "automaticNavigations": 0,
+        "writesWhileSwitching": 0,
+        "rollback": "3825d5c272ec4628920bc5969c8c75f53a81008f3b49669fe25145ebf7ee90ec"
+      }
+    },
+    {
+      "id": "MW01D-CONTRACT-MISMATCH",
+      "result": "PASS",
+      "expected": "An incompatible Bootstrap locks the static editor",
+      "observed": {
+        "input": "Playwright response fixture over real Bootstrap",
+        "writes": 0
+      }
+    },
+    {
+      "id": "MW-PERSIST-01",
+      "result": "PASS",
+      "expected": "Restart Caddy and run the same published backend in a new process, log in and Retrieve without reseeding",
+      "observed": {
+        "initialBackendPid": 14644,
+        "reopenedBackendPid": 19584,
+        "backendDownStatus": 502,
+        "exactRetrieve": true,
+        "id": "9007199254741014",
+        "revision": "2",
+        "unsavedValueInNewTab": false
+      }
+    },
+    {
+      "id": "MW01D-CANDIDATE-WRITE",
+      "result": "PASS",
+      "expected": "The new release can update the persisted draft through the reopened backend",
+      "observed": {
+        "Id": "9007199254741014",
+        "Revision": "3",
+        "State": 1,
+        "quantity": "4.000001"
+      }
+    },
+    {
+      "id": "MW01D-CHROMIUM-VIEWPORTS",
+      "result": "PASS",
+      "expected": "Open picker with keyboard, use Back and restore focus without horizontal overflow",
+      "observed": {
+        "mobileWidths": [
+          360,
+          390
+        ]
+      }
+    },
+    {
+      "id": "MW01D-MISSING-CHUNK",
+      "result": "PASS",
+      "expected": "A missing lazy chunk shows an error without automatic document reload",
+      "observed": {
+        "documentRequests": 0
+      }
+    }
+  ]
+}
