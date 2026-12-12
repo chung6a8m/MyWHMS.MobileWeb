@@ -1,0 +1,88 @@
+# API contract cho MobileWeb
+
+## Trạng thái và nguồn chuẩn
+
+Tài liệu thiết kế ngày 2026-12-12. Backend đối chiếu: `chung6a8m/MyWHMS` tại **`4609ccafcf424718c17a11169769c552f1392ed1`**. Các endpoint trong mục 1 đã có trong source; chưa chạy kiểm chứng tích hợp MobileWeb. Mục 2 là công việc backend **MW-BE-01**, chưa được triển khai bởi commit tài liệu này.
+
+Client gọi URL tương đối bắt đầu bằng `/Services/` hoặc `/Account/`, qua cùng origin. JSON dùng tên thuộc tính PascalCase đúng backend; không tự thêm wrapper `data`, chuyển toàn bộ ID thành số, hoặc đổi Sales request sang `SaveRequest.Entity`.
+
+## 1. Hợp đồng đã có tại baseline
+
+| Endpoint | Request / response cần dùng | Quyền hoặc giới hạn |
+|---|---|---|
+| `GET /Account/SessionStatus` | `UserId`, `IssuedUtc`, `ExpiresUtc`, `AccountInactive`; các cờ `refreshToken`, `refreshAuthorization`, `refreshWarehouseScope` | `UserData`, `DeniedServiceActions`, `Warehouses` chỉ trả khi cờ tương ứng bật và `X-MyWHMS-Account` khớp principal. |
+| `POST /Account/Login` | `{ Username, Password }`; thành công là `ServiceResponse` | Dùng cookie, antiforgery và rate limiter hiện có. Header expected-account được kiểm tra khi phục hồi phiên. |
+| `POST /Services/Sales/SalesOrder/List` | Serenity `ListRequest`; response `Entities` và thông tin phân trang | `Warehouse:View`; query đã lọc warehouse scope. |
+| `POST /Services/Sales/SalesOrder/Retrieve` | `{ Id }`; response `{ Entity, Lines, HasOpenDeliveries }` | `Warehouse:View` và scope; không phải chỉ một `Entity`. |
+| `POST /Services/Sales/SalesOrder/Create` | Body phẳng `SalesOrderSaveRequest`, bỏ `Id`/`Revision`; response `{ Id, Revision, State }` | `Warehouse:Create`, scope và validation nghiệp vụ. |
+| `POST /Services/Sales/SalesOrder/Update` | Body phẳng với `Id`, `Revision` mới nhất | `Warehouse:Update`, scope; chỉ sửa Draft, revision cũ bị từ chối. |
+| `POST /Services/MasterData/Customer/List` | `ListRequest` / `Entities` | `MasterData:Read`; chỉ là danh mục chung, không có scope khách hàng theo nhân viên. |
+| `POST /Services/MasterData/Product/List` | Dùng `UnitPriceText`, `BaseUnitMeasureId`, `BaseUnitMeasureName` | `MasterData:Read`; tránh đọc giá qua JavaScript `number`. |
+| `POST /Services/MasterData/UnitMeasure/List` | Đơn vị tính | Dùng quyền đọc danh mục hiện có. |
+
+Nguồn: [SessionStatus][session], [Login][account], [Sales endpoints][sales-endpoints], [Sales DTO][sales-dto], [Sales details][sales-details], [Customer endpoint][customer], [Product row][product], [UnitMeasure endpoint][unit].
+
+Màn mẫu tạo đơn với đơn vị cơ sở, `TaxId: null`. Draft có thuế hoặc đơn vị khác chỉ đọc cho tới khi round-trip và lookup tương ứng được kiểm chứng; không âm thầm đổi dữ liệu. Nếu mở lựa chọn đơn vị quy đổi/thuế, qualification phải thêm `ProductUnitConversion/List` (`FactorText`) và `Settings/Tax/List` (`PercentageText`, quyền settings), hoặc projection hẹp được backend hỗ trợ. Không cấp thêm quyền quản trị chỉ để mở một picker.
+
+### Giá trị, dòng hàng và trạng thái
+
+- `Id`, `Revision`, `LineId`: chuỗi số nguyên dương. `WarehouseId`, `CustomerId`, `ProductId`, `UnitMeasureId`, `TaxId`: số nguyên int32 theo DTO hiện có. `LineId` do client cấp, duy nhất trong đơn, giữ ổn định khi sửa/xóa/sắp xếp; không dùng vị trí hiển thị làm identity.
+- `Quantity`, `UnitPrice`: chuỗi decimal invariant, dấu `.`, không phân tách hàng nghìn/ký hiệu mũ, tối đa 13 chữ số phần nguyên và 6 chữ số lẻ. Quantity > 0, UnitPrice >= 0. UI giữ chuỗi khi nhập; chuẩn hóa có chủ ý, không `parseFloat` rồi serialize lại.
+- `OrderDate`: ngày lịch `yyyy-MM-dd`, không đổi qua UTC làm lệch ngày. Ngày nhận từ `Entity.OrderDate` phải được adapter xác nhận định dạng thực tế trước khi đưa vào picker.
+- Draft có ít nhất một dòng hợp lệ. State backend: `Draft=1`, `Confirmed=2`, `Closed=3`, `Cancelled=4`. Màn mẫu chỉ Create/Update/Retrieve Draft; các state khác hiển thị read-only. Confirm có nghiệp vụ reservation, nằm ở MW-02.
+- Tổng tiền phía client nếu có phải ghi là tạm tính; dùng decimal chính xác và cùng chính sách làm tròn được kiểm chứng. Giá trị đã xác nhận từ server là chuẩn. Không hiển thị số tổng Draft thiếu/null như giá trị đã chốt.
+
+Nguồn: [Sales DTO][sales-dto], [SalesOrder row][sales-row], [Sales business service][sales-service], [Sales states][sales-states].
+
+## 2. Hợp đồng cần bổ sung: MW-BE-01
+
+**Đề xuất mới:** `GET /Services/Mobile/V1/Bootstrap`. Endpoint này **chưa tồn tại** tại baseline. Companion PR trong MyWHMS phải triển khai, kiểm chứng và cập nhật tài liệu backend đang mô tả “No separate SPA”; native MVC vẫn là client hiện hữu.
+
+```ts
+type MobileBootstrapV1 = {
+  SchemaVersion: 1;
+  ApiContractVersion: 'mobile-v1';
+  UserId: string;
+  Username: string;
+  DisplayName: string;
+  Permissions: string[];
+  Capabilities: {
+    CanReadSalesDrafts: boolean;
+    CanCreateSalesDraft: boolean;
+    CanUpdateSalesDraft: boolean;
+  };
+  Warehouses: { Id: number; Name: string }[];
+  IssuedUtc: string | null;
+  ExpiresUtc: string | null;
+};
+```
+
+Yêu cầu: active principal; `Cache-Control: no-store`; cấp `CSRF-TOKEN` hiện hành; kiểm tra expected-account khi có header; phiên bị đổi không được trả context tài khoản mới cho editor cũ. Bootstrap là passive check, không tự gia hạn ticket. Thời gian lấy từ ticket thật, không tính giả từ đồng hồ client. Sai phiên bản schema hoặc thiếu field bắt buộc phải chặn ghi và báo client không tương thích.
+
+`Permissions` là quyền hiệu lực do server tính. `Capabilities` phục vụ hiển thị và preflight, không thay authorization của từng request. `Warehouses` là danh sách đọc được, không tự chứng minh quyền ghi. Backend hiện không trả role membership qua `UserData`; không suy ra “thuộc vai trò Sales” từ một tập quyền.
+
+Baseline dùng `Warehouse:*` chung cho nhiều module. Màn mẫu tích hợp dùng tài khoản thử với quyền đã được xác định rõ. Trước triển khai cho vai trò chỉ được bán hàng, MW-BE-01 phải ghi nhận ma trận quyền backend và xử lý mọi đường truy cập liên quan; thêm mobile-access gate hoặc ẩn menu không thu hẹp quyền của các endpoint hiện có. Nếu role không được đọc toàn bộ master data, bổ sung projection read-only với field allowlist và permission riêng, cùng contract test. Không âm thầm cấp `MasterData:Manage`/quyền kho rộng hơn để vượt lỗi truy cập.
+
+Giải pháp tạm để khảo sát baseline là gọi `SessionStatus` lấy UserId, rồi gọi lại với header khớp và các refresh flags. Đây không được xem là bootstrap v1 đã hoàn thành. Client production không tải Razor metadata, eval dynamic script hoặc import code Serenity UI.
+
+## 3. Adapter, lỗi và tương thích
+
+Adapter ở `src/shared/api/` phải phân biệt endpoint đọc/ghi; List/Retrieve dùng POST nhưng vẫn là thao tác đọc. Response kiểm tra HTTP status, content type, JSON `Error`, header `X-MyWHMS-Session-Error`, rồi schema riêng của endpoint. JSON lỗi có thể đi cùng HTTP 400; không giả định mọi AccessDenied là 403. HTML login, JSON hỏng và acknowledgement thiếu Id/Revision không được báo lưu thành công. [Filter phiên][session-filter] và [Serenity authorization][service-auth] xác nhận các trường hợp này.
+
+Fixtures tối thiểu gồm list, retrieve có Lines, save acknowledgment, 400 validation, stale revision, 401, 409 account change, CSRF rejection và HTML bất ngờ. Fixture ghi backend SHA; CI mock không phải bằng chứng backend thật. Khi release, lưu cặp frontend SHA + backend SHA + `ApiContractVersion`; nâng phiên bản khi phá contract. Chỉ lưu payload tổng hợp đã bỏ thông tin nhạy cảm.
+
+Xử lý recovery, retry và mất ACK theo [Session and drafts](SESSION_AND_DRAFTS.md).
+
+[session]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Membership/Account/AccountPage.Session.cs
+[account]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Membership/Account/AccountPage.cs
+[sales-endpoints]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/SalesEndpoints.cs
+[sales-dto]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/SalesRequests.cs
+[sales-details]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/SalesDetails.cs
+[customer]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/MasterData/Customer/CustomerEndpoint.cs
+[product]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/MasterData/Product/ProductRow.cs
+[unit]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/MasterData/UnitMeasure/UnitMeasureEndpoint.cs
+[sales-row]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/SalesOrderRow.cs
+[sales-service]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/Services/SalesOrders.cs
+[sales-states]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/Services/SalesContracts.cs
+[session-filter]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Common/Authentication/SessionRequestFilter.cs
+[service-auth]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/vendor/serenity/src/web/Mvc/Authorization/ServiceAuthorizeAttribute.cs

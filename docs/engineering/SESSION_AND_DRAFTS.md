@@ -1,0 +1,63 @@
+# Session, bản nháp và recovery
+
+## Phạm vi
+
+Thiết kế cần triển khai, chưa phải tính năng MobileWeb đã kiểm chứng. Baseline backend: **`4609ccafcf424718c17a11169769c552f1392ed1`**, đối chiếu [WHMS-UX-01][ux], [Startup][startup], [SessionRequestFilter][filter] và [SessionStatus][status]. Native MVC đã có session manager riêng; SPA phải triển khai adapter/state machine độc lập và kiểm chứng tương đương trong phạm vi màn mẫu.
+
+Màn mẫu giữ nội dung chưa lưu trong **bộ nhớ tab**. Draft đã được backend xác nhận lưu có thể mở lại từ server. Reload, đóng tab hoặc hệ điều hành thu hồi tab kết thúc bảo toàn dữ liệu chưa lưu; UI phải nói rõ. IndexedDB, service worker và đồng bộ offline thuộc MW-03, không được ngầm đưa vào MVP.
+
+## 1. Auth và request binding
+
+Backend dùng cookie `.AspNetAuth`, ticket 30 phút, sliding expiration; trạng thái tài khoản active được kiểm tra ở server. Client không đọc cookie auth, không tạo JWT hoặc lưu password/access token trong storage. Request dùng `credentials: 'same-origin'` và URL cùng origin.
+
+Khi mở app chưa có editor, gọi bootstrap v1; anonymous chuyển đến login hiện có với return URL nội bộ dưới `/m/`. Không đưa URL ngoài origin vào return URL. Sau login, bootstrap lại trước khi hiện dữ liệu. Khi phiên hết hạn trong lúc nhập, dùng form phục hồi trong SPA gọi `/Account/Login` để giữ editor; không điều hướng toàn trang làm mất dữ liệu mà không cảnh báo.
+
+Mỗi request bảo vệ gửi `X-MyWHMS-Account` bằng UserId đã được server xác nhận cho editor hiện tại. Header là ràng buộc nhất quán, không phải credential. CSRF request token đọc từ `CSRF-TOKEN`, gửi qua `X-CSRF-TOKEN` cho POST, kể cả List/Retrieve. Lấy token mới trước login/khôi phục bằng endpoint hiện có `SessionStatus?refreshToken=true`; sau login refresh cả authorization/scope. Không giữ token cũ cố định trong closure.
+
+## 2. State machine được yêu cầu
+
+| State phía client | Hành vi |
+|---|---|
+| `bootstrapping` / `checking` | Chặn ghi trong lúc xác minh; dùng một promise cho các check đồng thời. |
+| `ready` | Hiện dữ liệu theo account/scope đã xác minh; cho phép thao tác được quyền. |
+| `unavailable` | Báo không kiểm tra được kết nối; giữ editor, không giả lập logout hoặc tự gửi lại lệnh. |
+| `reauthenticating` | Giữ editor và focus cần phục hồi; password chỉ trong form hiện hành. |
+| `NotLoggedIn` | Khóa ghi, cho phép khôi phục cùng tài khoản. |
+| `AccountChanged` / `AccountInactive` | Che dữ liệu cũ; không gán editor cũ cho tài khoản mới. |
+| `AccessRevoked` / `WarehouseScopeDenied` | Khóa phần dữ liệu bị thu hồi; refresh context không tự mở lại nếu quyền chưa trở lại. |
+| `OutcomeUnknown` | Lệnh đã có thể tới server nhưng chưa có ACK hợp lệ; ngăn gửi trùng và yêu cầu kiểm tra kết quả. |
+
+Đây là state của MobileWeb đề xuất, không phải tất cả đều là error code server. Filter hiện trả 401/`NotLoggedIn`, 409/`AccountChanged`, 400/`AntiforgeryRejected`; inactive account dùng `AccountInactive` ở header nhưng `Error.Code` vẫn có thể là `NotLoggedIn`. Lỗi quyền/nghiệp vụ phải đọc cả `Error.Code`, không phân loại chỉ bằng HTTP status.
+
+Trước mutation, refresh nếu snapshot cũ hơn 60 giây, ticket đã hết hạn hoặc có kiểm tra đang chạy. Khi tab được hiện lại, nhận thông báo đổi account, hoặc phục hồi từ bfcache, xác minh trước khi mở nội dung/ghi. Bootstrap passive không gia hạn phiên. Dùng generation counter để loại response hoàn tất sau khi account/context đã đổi; abort request cũ không chứng minh server chưa thực thi.
+
+Query key phải chứa UserId và warehouse context phù hợp. Khi account đổi, hủy query đang chờ và xóa cache account cũ; form chưa lưu được cô lập khỏi tài khoản mới. Khi quyền bị thu hồi, ngừng hiển thị dữ liệu không còn được phép. BroadcastChannel `MyWHMS.Session` với thông báo `changed` có thể dùng chung với MVC; luôn xác minh lại ở server, không tin thông báo làm nguồn danh tính. Nếu trình duyệt không hỗ trợ channel, visibility/preflight vẫn phải hoạt động. Nguồn hành vi tham khảo: [native session manager][manager], [native state rules][state].
+
+## 3. Ghi dữ liệu và mất acknowledgement
+
+Mutation dùng `networkMode: 'always'`, `retry: false`; chặn offline trước dispatch và không persist/resume mutation queue. Chỉ `retry: false` chưa ngăn được hành vi pause/resume khi mất mạng. Reconnect chỉ xác minh phiên và làm mới query, không thực thi lệnh người dùng đã bấm lúc offline. Tín hiệu online của trình duyệt không chứng minh kết nối thật; lỗi sau dispatch vẫn là outcome chưa biết. Read retry có giới hạn chỉ áp dụng cho endpoint được phân loại đọc, kể cả POST List/Retrieve.
+
+Chặn double-tap trong lúc một save đang chạy; giữ payload và revision đã gửi. Mẫu đầu khóa sửa header/dòng trong `saving`, vẫn hiển thị giá trị, rồi mở lại khi có kết quả phù hợp; `OutcomeUnknown` giữ snapshot và khóa gửi lại tới khi đối chiếu rõ. Cách này tránh ACK/Retrieve reset đè lên input nhập sau snapshot. Chỉ báo thành công khi JSON đúng schema chứa `Id`, `Revision`, `State` và generation vẫn khớp; sau đó Retrieve lại khi cần dữ liệu server. ACK của account/context cũ không được tạo toast, đổi route hoặc gán ID/revision vào editor mới. Toast thành công không xuất hiện cho HTML login, response hỏng hoặc lỗi business trong body.
+
+| Kết quả | Xử lý |
+|---|---|
+| Validation rõ ràng | Giữ dữ liệu đã nhập, gắn lỗi, cho sửa. |
+| CSRF/phiên từ chối trước action | Khôi phục context; người dùng chủ động bấm Save lại, không tự replay. |
+| `SalesOrderRevisionConflict` | Giữ bản đang nhập riêng; tải bản hiện tại và cho người dùng quyết định đối chiếu. Không ghi đè hoặc chỉ thay revision rồi gửi lại. |
+| Mất kết nối/timeout/5xx/ACK không hợp lệ sau dispatch | Chuyển `OutcomeUnknown`; không kết luận “chưa lưu”. |
+
+SalesOrder Create/Update baseline không có `OperationId` hay receipt tra cứu tương đương Post/Reverse của SalesDelivery. Với Update, có thể Retrieve theo Id để đối chiếu nhưng phải tính đến thay đổi đồng thời. Với Create mất ACK, việc xem danh sách theo khách/ngày chỉ hỗ trợ điều tra, không chứng minh duy nhất request đã/ chưa tạo đơn. Màn mẫu không tự retry và phải ghi giới hạn này; nếu cần tự phục hồi chắc chắn khi mất ACK, cần backend idempotency bổ sung với contract riêng. Nguồn: [Sales endpoints][sales], [native recovery contract][ux].
+
+## 4. Tiêu chí kiểm chứng
+
+MW-01B/01C cần real HTTP/browser evidence ngoài MSW: hết phiên khi có dòng chưa lưu; login lại đúng account; đổi account ở tab MVC; account bị vô hiệu hóa; thu hồi quyền/kho; CSRF đổi; response đến trễ; stale revision; double-tap; mất ACK sau commit; reload mở lại Draft đã lưu. Bấm Save lúc offline rồi reconnect phải phát sinh **0** Create/Update bị trì hoãn. Với Create mất ACK phải chứng minh UI không gửi lần hai tự động, không ghi nhận đã có idempotency.
+
+Không cache response người dùng bằng service worker trong MVP. Evidence bỏ password, cookies, CSRF token và dữ liệu thật; ghi frontend SHA, backend SHA, browser/device và kết quả thực chạy. Chỉ kiểm chứng mô phỏng không được ghi thành PASS trên điện thoại thật.
+
+[ux]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/docs/engineering/WHMS-UX-01-SESSION.md
+[startup]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Initialization/Startup.cs
+[filter]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Common/Authentication/SessionRequestFilter.cs
+[status]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Membership/Account/AccountPage.Session.cs
+[manager]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Common/Authentication/SessionManager.ts
+[state]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Common/Authentication/SessionState.ts
+[sales]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/SalesEndpoints.cs

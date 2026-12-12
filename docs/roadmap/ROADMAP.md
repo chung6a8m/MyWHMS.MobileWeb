@@ -1,0 +1,59 @@
+# Roadmap MyWHMS.MobileWeb
+
+Baseline hồ sơ: **2026-12-12**. Backend khảo sát: `4609ccafcf424718c17a11169769c552f1392ed1`. Trạng thái hiện tại **MW-00 DOCUMENTED**; các increment triển khai đều **PLANNED**, mọi gate runtime **NOT_VERIFIED**.
+
+## Mục tiêu sử dụng đầu tiên
+
+Trên browser mobile, tài khoản thử có quyền phù hợp mở `/m/`, đăng nhập MyWHMS, chọn kho/khách hàng/sản phẩm, nhập và sửa dòng đơn, lưu Draft rồi mở lại đúng dữ liệu. Dừng/mở lại backend và client vẫn đọc bản đã lưu từ cùng workspace, không reseed. Dữ liệu chưa lưu chỉ được bảo toàn trong trang còn sống theo [session contract](../engineering/SESSION_AND_DRAFTS.md).
+
+| Increment | Đầu ra xem được | Phụ thuộc | Gate trọng tâm |
+|---|---|---|---|
+| **MW-00** | Tài liệu kiến trúc, API/session, laptop, roadmap, acceptance và hướng dẫn agent được commit | Hai Owner decisions | Kiểm tra tài liệu; không runtime PASS |
+| **MW-01A** | UI mẫu độc lập: list/new/detail, popup lookup, editor; fixture rõ nhãn; toolchain/lockfile/CI tối thiểu | MW-00 | MW-G01, phần UI của G06/G08/G10 |
+| **MW-BE-01** | Backend companion: bootstrap JSON versioned, lookup/projection và permission mapping đã xác định; tài liệu backend đồng bộ | MW-00; PR riêng trong MyWHMS | MW-G03/G04/G05, regression backend liên quan |
+| **MW-01B** | Client đăng nhập, bootstrap và tra cứu dữ liệu thật qua cùng origin; Caddy dev profile | MW-01A + MW-BE-01 | MW-G02/G03/G04/G05, account cache |
+| **MW-01C** | Create/Update/Retrieve Draft thật; revision conflicts, unknown save outcome, hết phiên và dữ liệu đang nhập | MW-01B | MW-G04/G05/G06/G07 |
+| **MW-01D** | Static artifact, Caddy trial, release/rollback, stop/reopen, browser/thiết bị thật và hồ sơ mẫu hoàn chỉnh | MW-01C | MW-G02/G08/G09/G10; tổng hợp mọi gate áp dụng |
+| **MW-02** | Mở rộng nghiệp vụ Sales đã được chọn: có thể gồm Confirm/cancel/close và quyền Sales riêng | Sau mẫu; cần chốt phạm vi nghiệp vụ | Gate hiện hữu + reservation/concurrency/security tương ứng |
+| **MW-03** | Khôi phục nháp bền/PWA hoặc tính năng field sales nếu có yêu cầu | Sau mẫu; cần contract dữ liệu offline | Storage/account lifecycle, migration, synchronization tương ứng |
+
+MW-02/03 là hướng phát triển, chưa phải danh sách chức năng đã phê duyệt. Không tự mở thêm nghiệp vụ để hoàn thành mẫu Draft.
+
+## MW-01A — foundation và UI mô phỏng
+
+Theo [plan chi tiết](../superpowers/plans/2026-12-12-mobile-foundation.md). Resolve/pin tập dependency, tạo shell và route `/m`, locale vi/en, adapter Ant Design Mobile/React, query/form ownership, fixture hợp đồng và UI Draft. Mock scenario có trạng thái tải/lỗi/forbidden/expired/unknown outcome; mock không được gọi API thật hoặc thay thế live failure.
+
+Đầu ra nghiệm thu là chạy được một luồng UI cụ thể và kiểm chứng các hành vi client đã chọn. Chưa chứng minh security backend, lưu SQL, production deployment hoặc người dùng Sales thật.
+
+## MW-BE-01 — hợp đồng tích hợp backend
+
+Phải có task/PR riêng ở MyWHMS khi được giao thực hiện. Hồ sơ này không sửa backend hoặc cấp quyền triển khai vào repo đó.
+
+1. Re-read baseline hiện hành; lập delta với SHA khảo sát và xác nhận API/session/permissions.
+2. Thêm `GET /Services/Mobile/V1/Bootstrap` theo [API contract](../engineering/API_CONTRACT.md); auth, account binding, no-store, CSRF issuance và version negotiation được kiểm chứng.
+3. Chọn và kiểm chứng đường lookup read-only: shape, pagination/search, điều kiện sản phẩm vật lý/đơn vị cơ sở và field exposure theo nghiệp vụ hiện có. Chỉ thêm projection khi API hiện hữu không đáp ứng; không tự thêm chính sách active/inactive cho danh mục hoặc copy nghiệp vụ vào controller mới.
+4. Lập ma trận effective permissions cho tài khoản mẫu, gồm endpoint ngoài UI. Không cấp các quyền Warehouse/MasterData rộng rồi gọi đó là vai trò Sales được cô lập.
+5. Nếu mục tiêu là người dùng Sales thật, hoàn thành policy quyền Sales và phạm vi dữ liệu trong backend trước rollout; nếu chỉ tài khoản thử, giữ giới hạn đó trong acceptance. Không tự tạo quy tắc ownership theo nhân viên.
+6. Đồng bộ kiến trúc backend đang ghi “No separate SPA”, source mapping và hợp đồng version mới. Kiểm chứng native MVC/session vẫn hoạt động.
+
+Không cần BFF/JWT để thực hiện companion này. HTTPS/forwarded-header profile phải được xác định khi chuẩn bị Caddy dev; nếu trial manager thiếu cấu hình cần thiết, sửa bằng một phần việc backend có provenance, không sửa release thủ công.
+
+## MW-01B — session và read integration
+
+Thay fixture adapter bằng transport thật, giữ wire DTO chính xác. Có thể bật riêng mode mock/live theo command; không có silent fallback. Kiểm chứng login return URL, API Content-Type, CSRF token mới, expected account, compatibility mismatch, kho bị thu hồi và stale response sau account switch. Không mở nút lưu thật cho tới MW-01C.
+
+## MW-01C — lưu Draft và phục hồi
+
+Mở Create/Update với flat request đúng API và `retry:false`; không pause/queue/replay mutation. Ngăn nhấn lặp, giữ input khi lỗi, xử lý stale Revision. Mất phản hồi sau Create phải hiện `OutcomeUnknown`; chưa có idempotency operation để tự xác nhận “chưa tạo”. Không tự tìm theo khách/ngày rồi kết luận là đúng đơn. Mốc này phải chứng minh round-trip với số chuỗi và mở lại dữ liệu đã lưu.
+
+Đơn có thuế/đơn vị ngoài phạm vi mẫu hiển thị read-only, không tự xóa hoặc thay field. Confirm/reserve chưa mở; tổng chưa được backend chốt hiện “Chưa chốt”.
+
+## MW-01D — bản build và closeout mẫu
+
+Tạo file Caddy/manifest/launcher cần thiết, validate bằng binary đã pin rồi chạy routing matrix. Thử HTTP loopback theo đúng phạm vi; thử HTTPS/device riêng. Chứng minh deep links, API errors không thành HTML, asset retention khi đổi release, rollback tương thích backend và không tự reload form đang sửa. Kiểm chứng laptop stop/reopen cùng dữ liệu, browser emulation và thiết bị được chọn, ghi rõ phần chưa có thiết bị để thử.
+
+Tổng hợp receipt theo [acceptance](../acceptance/ACCEPTANCE_MATRIX.md); giữ các SHA đã thực thi riêng với final reviewed/merged SHA. Owner acceptance và lệnh đưa vào sử dụng thật là bước riêng; local sample closeout không tự thành production readiness.
+
+## Nguyên tắc giao việc
+
+Một PR có đầu ra nhỏ và kiểm chứng độc lập. Reuse backend/LocalDB/dependencies khi phù hợp; không yêu cầu mọi increment chạy lại toàn bộ lịch sử MyWHMS. Sau mỗi increment cập nhật roadmap, source/contract mapping và gate thực tế, không chỉ đánh dấu checklist đã viết code.

@@ -1,0 +1,29 @@
+# Mục lục triển khai
+
+Ngày lập: **2026-12-12**. Phạm vi hiện tại: hồ sơ **MW-00**, chưa triển khai runtime.
+
+| Tài liệu | Nội dung cần dùng |
+|---|---|
+| [Owner decisions](decisions/OWNER_DECISIONS.md) | Hai lựa chọn Owner đã chốt, mặc định kỹ thuật, phạm vi cần quyết định sau |
+| [Architecture](architecture/ARCHITECTURE.md) | Ranh giới client/backend, cùng origin, cấu trúc dự kiến, hợp đồng giữa các lớp |
+| [Mobile Sales MVP](product/MOBILE_SALES_MVP.md) | Luồng bán hàng mẫu, phạm vi hỗ trợ và hành vi UI |
+| [API contract](engineering/API_CONTRACT.md) | Nguồn backend được đối chiếu, API hiện hữu, API cần thêm, precision và lỗi |
+| [Session and drafts](engineering/SESSION_AND_DRAFTS.md) | Cookie/CSRF/account binding, hết phiên, mất phản hồi, giữ dữ liệu |
+| [Development workflow](engineering/DEVELOPMENT_WORKFLOW.md) | Làm việc trên Windows laptop, mock/live/trial, kiểm chứng theo ảnh hưởng |
+| [Deployment](engineering/DEPLOYMENT.md) | Caddy, đường dẫn, HTTPS, artifact, cache và rollback |
+| [Dependencies](engineering/DEPENDENCIES.md) | Chính sách chọn/pin thư viện, form ownership, React compatibility |
+| [Roadmap](roadmap/ROADMAP.md) | Increment, phụ thuộc backend và thứ tự hoàn thành |
+| [Acceptance matrix](acceptance/ACCEPTANCE_MATRIX.md) | Các gate MW-G01..MW-G10, bằng chứng và trạng thái |
+| [MW-01A implementation plan](superpowers/plans/2026-12-12-mobile-foundation.md) | Kế hoạch chi tiết cho foundation và màn mẫu có dữ liệu mô phỏng |
+| [Documentation baseline](acceptance/MW-00.md) | Phạm vi đối chiếu và kiểm tra cho commit tài liệu |
+
+## Cách đọc trạng thái
+
+`DOCUMENTED` xác nhận nội dung đã được ghi thành hợp đồng/kế hoạch. `PLANNED` là chưa triển khai. `NOT_VERIFIED` không được trình bày thành PASS. Bằng chứng thực thi phải nêu nguồn client, backend, artifact và môi trường thực tế. Việc chốt kiến trúc không tự phê duyệt mọi increment tương lai hoặc nghiệm thu production.
+
+## Nguồn dự án liên quan
+
+- [MyWHMS baseline](https://github.com/chung6a8m/MyWHMS/tree/4609ccafcf424718c17a11169769c552f1392ed1).
+- [Backend Owner decisions](https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/docs/decisions/OWNER_DECISIONS.md).
+- [Backend laptop workflow](https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/docs/engineering/LAPTOP_WORKFLOW.md).
+- [Backend incremental requalification](https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/docs/engineering/INCREMENTAL_REQUALIFICATION.md).

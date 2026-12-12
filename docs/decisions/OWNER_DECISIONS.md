@@ -1,0 +1,44 @@
+# Quyết định và phạm vi MyWHMS.MobileWeb
+
+Ngày ghi nhận: **2026-12-12**. Owner: Phạm Chung. Nguồn phê duyệt là chỉ thị trong phiên làm việc yêu cầu commit tài liệu vào `chung6a8m/MyWHMS.MobileWeb`.
+
+## Quyết định Owner đã phê duyệt
+
+| ID | Quyết định | Hệ quả |
+|---|---|---|
+| OWN-MW-01 | Repo riêng + build riêng + triển khai riêng; Caddy cung cấp cùng origin | Client có vòng đời source/artifact riêng. Caddy ghép URL công khai; backend MyWHMS tiếp tục thực thi nghiệp vụ. |
+| OWN-MW-02 | React + TypeScript + Vite + Ant Design Mobile cho màn mẫu đầu tiên; giữ TanStack Router/Query | Không thay sang Ionic/Framework7 hoặc framework SPA khác khi triển khai mẫu. Đánh giá bằng luồng bán hàng cụ thể. |
+| OWN-MW-03 | Soạn và commit hồ sơ phục vụ triển khai vào repo MobileWeb | Phê duyệt công việc tài liệu và commit hiện tại; chưa phải nghiệm thu runtime hoặc lệnh triển khai production. |
+
+## Mặc định kỹ thuật được chọn để triển khai kế hoạch
+
+Đây là đề xuất cụ thể của hồ sơ, không phải các lựa chọn Owner đã được hỏi và trả lời riêng. Có thể điều chỉnh trong PR khi vẫn giữ phạm vi được phê duyệt và ghi lý do/ảnh hưởng.
+
+- URL gốc mobile `/m/`; SPA route base `/m`; API và đăng nhập giữ đường dẫn gốc của backend.
+- Static SPA, không SSR và không yêu cầu Node server ở production. Caddy phục vụ artifact; backend giữ MVC hiện hữu.
+- Tái sử dụng cookie/session của backend qua cùng origin. Không thêm JWT, BFF, máy chủ xác thực hoặc domain riêng cho mẫu.
+- Mẫu đầu: tra cứu khách hàng/sản phẩm, tạo/sửa/lưu/mở lại đơn Draft; chưa xác nhận, giữ chỗ, xuất kho hoặc giao hàng.
+- React Hook Form + Zod là lựa chọn tích hợp form đề xuất; một form có một chủ sở hữu state. Ant Design Mobile cung cấp control; TanStack Query quản lý dữ liệu server, không giữ bản form đang sửa.
+- Chưa lưu bền bản nháp chưa gửi lên server và chưa hỗ trợ ghi offline. Bản nháp đã lưu được mở lại từ backend; dữ liệu đang nhập chỉ được giữ trong trang còn sống.
+- Bắt đầu bằng UI mô phỏng rõ nhãn, sau đó cùng origin với backend thật. Bootstrap JSON có version là hạng mục backend bổ sung, không phải API hiện đang có.
+- Dùng khả năng/quyền hiệu lực từ backend để cho phép thao tác. Tài khoản mẫu có dữ liệu thử; không tự định nghĩa chính sách “chỉ thấy khách hàng/đơn do mình phụ trách”.
+- Chốt exact dependency set và lockfile ở MW-01A sau kiểm chứng tương thích. Không cài `latest` lại ở mỗi lần build.
+
+## Phạm vi chưa phê duyệt thành chức năng sản phẩm
+
+| Vấn đề | Cách xử lý hiện tại |
+|---|---|
+| Vai trò Sales riêng và phạm vi khách hàng/đơn theo nhân viên | Backend baseline chưa cung cấp hợp đồng này. Không suy ra từ warehouse scope. Thiết kế và duyệt chính sách trước rollout cho người dùng thật. |
+| Xác nhận đơn, giữ chỗ, giao hàng, thu tiền | Nằm ngoài mẫu Draft. MW-02 chỉ là hướng mở rộng sau. |
+| IndexedDB, PWA, đồng bộ offline, tự phục hồi sau OS thu hồi tab | MW-03 tùy nhu cầu; cần thiết kế dữ liệu nhạy cảm, hết hạn, account binding và đối soát. |
+| Đóng gói native, push, GPS, camera/barcode | Không kéo SDK/toolchain native vào mẫu hiện tại. |
+| Domain riêng, CORS, JWT/SSO, nhiều backend host | Chỉ đánh giá khi có yêu cầu mới. |
+| DNS thật, VPS, go-live và ngân sách thiết bị | Không thuộc commit này. Kiểm chứng đích triển khai và lệnh phát hành là bước riêng. |
+
+## Quan hệ với quyết định backend
+
+Backend giữ chính sách single-company/multi-warehouse, Serenity permissions, dữ liệu số chính xác, document lifecycle và các kiểm soát nghiệp vụ đã chốt. Mobile không được tạo cách tính tồn kho hoặc transaction khác.
+
+[Architecture hiện tại của backend](https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/docs/architecture/APPLICATION_ARCHITECTURE.md) còn ghi “No separate SPA”. Quyết định OWN-MW-01/02 là phạm vi mở rộng đã được Owner cho phép đối với **client mobile riêng**, không thay UI MVC mặc định. PR backend MW-BE-01 phải đồng bộ đoạn tài liệu đó và hợp đồng API liên quan; commit hiện tại không sửa repo backend.
+
+Một thay đổi kiến trúc lớn cần ghi ADR/decision mới. Điều chỉnh thông thường về bố cục, tên component hoặc chia file không cần thêm vòng phê duyệt.
