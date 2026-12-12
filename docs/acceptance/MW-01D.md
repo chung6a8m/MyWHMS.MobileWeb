@@ -1,6 +1,6 @@
 # MW-01D — Caddy trial, release và mở lại Draft
 
-**IMPLEMENTED / LOCAL_VERIFIED** cho Caddy tĩnh trên Windows loopback và dữ liệu tổng hợp. Kiểm chứng thiết bị thật, trust của chứng chỉ trên thiết bị, target host, Owner acceptance và quyền Production Sales còn **NOT_VERIFIED**. [Roadmap](../roadmap/ROADMAP.md) · [Hướng dẫn vận hành trial](../engineering/DEPLOYMENT.md#2-chạy-caddy-trial-trên-laptop) · [Runner](../../tests/integration/mw-01d/README.md).
+**OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi Caddy tĩnh trên Windows loopback và dữ liệu tổng hợp. Kiểm chứng thiết bị thật, trust của chứng chỉ trên thiết bị, target host và quyền Production Sales còn **NOT_VERIFIED**. Xem [closeout](#closeout--2026-12-12) cho các SHA và phạm vi chấp nhận. [Roadmap](../roadmap/ROADMAP.md) · [Hướng dẫn vận hành trial](../engineering/DEPLOYMENT.md#2-chạy-caddy-trial-trên-laptop) · [Runner](../../tests/integration/mw-01d/README.md).
 
 ## Phạm vi kiểm chứng
 
@@ -50,12 +50,33 @@ Backend publish cho cả hai artifact có revision `a4e97dcfbf9cece6e669bac20968
 
 ## Build và hồi quy
 
-Trên SHA release B, typecheck, lint, 37/37 unit và cả hai build PASS. Hai suite qua Vite PASS, gồm 14/14 Chromium demo và 5/5 Chromium live HTTP fixture, trong khi checkout có chỉnh sửa tài liệu triển khai. Build demo SHA-256 manifest `57ddc8c32ce8e99ec2c47e5ef127410c4fe2de36357d136144042f8c6af0c111`. Vite cảnh báo bundle chính khoảng 527 kB sau minify.
+Trong lần chạy ban đầu trên SHA release B `0c5f37ec93b746544ee7936a80098ddc4de8fdd0`, typecheck, lint, 37/37 unit và cả hai build PASS. Hai suite qua Vite PASS, gồm 14/14 Chromium demo và 5/5 Chromium live HTTP fixture, trong khi checkout có chỉnh sửa tài liệu triển khai. Build demo SHA-256 manifest `57ddc8c32ce8e99ec2c47e5ef127410c4fe2de36357d136144042f8c6af0c111`. Vite cảnh báo bundle chính khoảng 527 kB sau minify.
 
-PR CI/Main CI, Owner review và Owner acceptance được ghi theo SHA tương ứng sau khi có kết quả. Build CI tạo artifact của SHA mà CI checkout. Lần chạy Windows ở trên giữ nguyên SHA và build ID trong bảng.
+PR CI, Main CI, review và Owner acceptance được ghi riêng trong [closeout](#closeout--2026-12-12). Build CI tạo artifact của SHA mà CI checkout. Lần chạy Windows ở trên giữ nguyên SHA và build ID trong bảng.
 
 ## Còn chờ xác minh
 
 - Android Chrome và iOS Safari thật chưa thử trong môi trường hiện tại. G08 giữ `NOT_VERIFIED` ở phần thiết bị thật, gồm keyboard hệ điều hành, safe area, xoay máy và chữ phóng to. [Các bước thử thiết bị](../../tests/integration/mw-01d/README.md#kiểm-tra-thiết-bị-thật).
 - HTTPS loopback chứng minh forwarding, cookie `Secure` và hành vi session trong profile thử. Trust trên thiết bị và target host còn `NOT_VERIFIED`. HTTP loopback được ghi riêng và dùng cho routing smoke.
 - Quy trình giữ asset của mọi release đã stage đến hết trial. G09 có bằng chứng phát hành và rollback nội bộ trên NTFS. Target-host readiness và production Sales authorization cần evidence riêng. [Owner decisions](../decisions/OWNER_DECISIONS.md).
+
+## Closeout — 2026-12-12
+
+**MW-01D: OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED**, trong phạm vi Caddy tĩnh Windows loopback, release/rollback, stop/reopen và Chromium mô phỏng với dữ liệu tổng hợp. Owner phê duyệt merge [PR #5](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/5) tại HEAD chính xác `fd6235bfaeac0e4a1188a7e3f5cac772b002ca15` và closeout trong phạm vi đã triển khai. [Owner acceptance](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/5#issuecomment-7652267473) · [Review vòng 1](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/5#issuecomment-7651359519) · [Review vòng 2](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/5#issuecomment-7652001617).
+
+F05-01 (backend publish provenance) và F05-02 (public serve launcher và runtime identity) **VERIFIED FIXED**; không còn finding chặn merge trong phạm vi review. Reviewer đã kiểm tra source, CI logs và metadata artifact. Khi closeout, tính độc lập SHA-256 hai JSON đã commit (6.267 bytes và 6.085 bytes) khớp lần lượt `fac4bf4b79c5f21da9bb5b29836c717749264811ed225f840168031f96eef437` và `fcc92f103075b615fc5d16c75d655ebdac948c5b840ddaf6ac4d334bd8ea550d`. Không trực tiếp chạy lại Windows/LocalDB hoặc tái kiểm tra bytes của artifact CI/publish backend.
+
+| Bằng chứng | SHA thực tế | Kết quả và giới hạn |
+|---|---|---|
+| Backend publish / Main CI | `a4e97dcfbf9cece6e669bac209683628fe7c45a2` | Reuse backend qualification [MW-BE-01](MW-BE-01.md); provenance publish và runtime theo các bảng trên. |
+| Static trial ban đầu | A `f8f220d42c260189eb67a5a3426d00a84d4df643`; B `0c5f37ec93b746544ee7936a80098ddc4de8fdd0` | 12/12 ca PASS theo [JSON](evidence/mw-01d-runtime.json); trực tiếp Caddy; giữ giới hạn identity và launcher của lần đầu. |
+| F05-01/F05-02 requalification | A `f8f220d42c260189eb67a5a3426d00a84d4df643`; B `03406ff825ce86a6f7b2c0957445928754bd8355` | 8/8 ca chọn theo [JSON](evidence/mw-01d-review-runtime.json); public serve, backend provenance, listener/PID, release/rollback và stop/reopen. Delta tới approved HEAD chỉ tài liệu/evidence. |
+| Reviewed / Owner-approved PR HEAD | `fd6235bfaeac0e4a1188a7e3f5cac772b002ca15` | Review vòng 2 PASS; Owner acceptance. |
+| PR CI merge candidate | `efce76b7671be2899f3e73b8ca394791571c4e4f` | [Run 48974345229](https://github.com/chung6a8m/MyWHMS.MobileWeb/actions/runs/48974345229), validate job 150632180483 PASS; 37/37 unit, 14/14 demo, 5/5 live fixture, npm ci/typecheck/lint/hai build PASS. [Artifact 16617360183](https://github.com/chung6a8m/MyWHMS.MobileWeb/actions/runs/48974345229/artifacts/16617360183). |
+| Merge commit / Main CI | `1d2d3b9a7ecc7ca10300f3b61c31e35d73525348` | [Run 48978866952](https://github.com/chung6a8m/MyWHMS.MobileWeb/actions/runs/48978866952), validate job 150646628726 PASS; log checkout đúng merge SHA, 37/37 unit, 14/14 demo, 5/5 live fixture, npm ci/typecheck/lint/hai build và upload PASS. [Artifact 16618258956](https://github.com/chung6a8m/MyWHMS.MobileWeb/actions/runs/48978866952/artifacts/16618258956), ZIP digest `sha256:1c6836e2046c0cbb91ff967a7276078c2194700bf476466a805d917aaf569b5c`; metadata CI, không phải artifact đã chạy trên laptop. |
+
+So sánh tree của approved HEAD với merge commit: đồng nhất (`501855563b28b558afa369515fffc7c5c8f2228e`). Requalification theo ảnh hưởng giữ evidence gốc cho 403 fixture, contract mismatch, viewport và missing chunk; các ca launcher/provenance/stop-reopen được chọn chạy lại. Không cộng 12/12 và 8/8 thành 20 ca độc lập, không gán runtime PASS cho final HEAD hoặc merge SHA. Commit closeout chỉ đồng bộ Markdown, không thay source, runner, tests, lockfile hay JSON evidence.
+
+**Phạm vi chấp nhận:** artifact live có manifest/checksum; Caddy tĩnh cùng origin trên Windows loopback; login/Bootstrap và cookie Secure trong HTTPS profile thử; giữ asset cũ, input trong tab và đổi release/rollback; từ chối publish/artifact không phù hợp; mở lại cùng LocalDB và Retrieve Draft đã lưu không reseed; Chromium 360/390 CSS px. G02/G08/G09/G10 cùng các smoke G03/G04/G06/G07 chỉ chấp nhận phần đã kiểm chứng. Launcher đối chiếu file publish trên đĩa; người vận hành đối chiếu PID và publish đang chạy theo runbook. Không tuyên bố dữ liệu chưa lưu tồn tại qua reload hoặc OS tab eviction.
+
+**Còn mở:** Android Chrome/iOS Safari thật, CA trust trên thiết bị, target host, production Sales authorization vẫn **NOT_VERIFIED**. Không phê duyệt go-live, Confirm/reservation, durable drafts/PWA hoặc nghiệp vụ mới. MW-02/MW-03 cần chốt scope/acceptance riêng trước triển khai; kiểm chứng thiết bị/target host và quyền production là bước riêng trước rollout.

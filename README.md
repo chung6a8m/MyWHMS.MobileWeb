@@ -39,7 +39,7 @@ npm run build
 
 ## Chạy tích hợp với MyWHMS
 
-MW-01B và MW-01C đã **OWNER_ACCEPTED / CLOSED**, với Main CI PASS trong phạm vi đọc và lưu Draft qua Caddy dev bằng dữ liệu tổng hợp. MW-01D đã kiểm chứng bản build tĩnh, đổi release, rollback và mở lại Draft trên Windows loopback. Thiết bị thật và production Sales authorization còn **NOT_VERIFIED**. [Closeout MW-01B](docs/acceptance/MW-01B.md#closeout--2026-12-12) · [Closeout MW-01C](docs/acceptance/MW-01C.md#closeout--2026-12-12) · [Hồ sơ MW-01D](docs/acceptance/MW-01D.md).
+MW-01B và MW-01C đã **OWNER_ACCEPTED / CLOSED**, với Main CI PASS trong phạm vi đọc và lưu Draft qua Caddy dev bằng dữ liệu tổng hợp. MW-01D đã **OWNER_ACCEPTED / CLOSED**, Main CI PASS, trong phạm vi bản build tĩnh, đổi release, rollback và mở lại Draft trên Windows loopback. Thiết bị thật, device CA trust, target host và production Sales authorization còn **NOT_VERIFIED**. [Closeout MW-01B](docs/acceptance/MW-01B.md#closeout--2026-12-12) · [Closeout MW-01C](docs/acceptance/MW-01C.md#closeout--2026-12-12) · [Closeout MW-01D](docs/acceptance/MW-01D.md#closeout--2026-12-12).
 
 Khởi động MyWHMS với hợp đồng `mobile-v1`, chạy `npm run dev` và mở `/m/` qua Caddy. Đăng nhập qua MyWHMS bằng tài khoản thử có quyền theo kho để xem đơn, tra cứu khách hàng và sản phẩm, tạo hoặc sửa Draft dùng đơn vị cơ sở. Phần đang nhập chỉ được giữ trong tab còn sống. [Hướng dẫn Caddy dev](docs/engineering/DEPLOYMENT.md#4-hai-profile-dev-trên-laptop) · [Chạy lại kiểm chứng ghi](tests/integration/mw-01c/README.md).
 
