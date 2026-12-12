@@ -1,6 +1,6 @@
 # Roadmap MyWHMS.MobileWeb
 
-Baseline hồ sơ **2026-12-12**. Backend khảo sát tại `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc. MW-01A đã **OWNER_ACCEPTED / CLOSED** trong phạm vi demo, MW-BE-01 đã **MERGED / MAIN CI VERIFIED**. MW-01B và MW-01C đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi đọc, ghi Draft qua Caddy dev và recovery trong tab. MW-01D đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi Caddy tĩnh trên Windows loopback. [Hồ sơ MW-01A](../acceptance/MW-01A.md) · [Hồ sơ MW-01B](../acceptance/MW-01B.md) · [Hồ sơ MW-01C](../acceptance/MW-01C.md) · [Hồ sơ MW-01D](../acceptance/MW-01D.md).
+Baseline hồ sơ **2026-12-12**. Backend khảo sát tại `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc. MW-01A đã **OWNER_ACCEPTED / CLOSED** trong phạm vi demo, MW-BE-01 đã **MERGED / MAIN CI VERIFIED**. MW-01B và MW-01C đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi đọc, ghi Draft qua Caddy dev và recovery trong tab. MW-01D đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi Caddy tĩnh trên Windows loopback. [Hồ sơ MW-01A](../acceptance/MW-01A.md) · [Hồ sơ MW-01B](../acceptance/MW-01B.md) · [Hồ sơ MW-01C](../acceptance/MW-01C.md) · [Hồ sơ MW-01D](../acceptance/MW-01D.md). MW-02 đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi Confirm, Cancel và Close với dữ liệu tổng hợp qua Caddy dev/LocalDB. [Hồ sơ MW-02](../acceptance/MW-02.md#closeout--2026-12-13).
 
 ## Mục tiêu sử dụng đầu tiên
 
@@ -14,7 +14,7 @@ Trên browser mobile, tài khoản thử có quyền phù hợp mở `/m/`, đă
 | **MW-01B** (CLOSED, Main CI PASS) | Client đăng nhập, bootstrap và tra cứu dữ liệu thật qua cùng origin; Caddy dev profile | MW-01A + MW-BE-01 | MW-G02/G03/G04/G05, account cache |
 | **MW-01C** (CLOSED, Main CI PASS) | Create/Update/Retrieve Draft thật, xử lý xung đột phiên bản, chưa rõ kết quả lưu và hết phiên | MW-01B | MW-G04/G05/G06/G07 và phần phiên ghi của G03 |
 | **MW-01D** (CLOSED, Main CI PASS) | Static artifact, Caddy trial, release/rollback và stop/reopen đã nghiệm thu trong phạm vi laptop Windows loopback; thiết bị thật và target host còn NOT_VERIFIED. | MW-01C | MW-G02/G08/G09/G10 cùng smoke tích hợp |
-| **MW-02** (LOCAL_VERIFIED) | Confirm, Cancel và Close đơn bán trên API hiện có, dùng dữ liệu tổng hợp | MW-01D + [OWN-MW-04](../decisions/OWNER_DECISIONS.md) | [Ca MW-02](../acceptance/MW-02.md) cho reservation, concurrency, quyền và recovery |
+| **MW-02** (CLOSED, Main CI PASS) | Confirm, Cancel và Close đơn bán trên API hiện có, dùng dữ liệu tổng hợp | MW-01D + [OWN-MW-04](../decisions/OWNER_DECISIONS.md) | [Ca MW-02](../acceptance/MW-02.md) cho reservation, concurrency, quyền và recovery |
 | **MW-03** | Khôi phục nháp bền/PWA hoặc tính năng field sales nếu có yêu cầu | Sau mẫu; cần contract dữ liệu offline | Storage/account lifecycle, migration, synchronization tương ứng |
 
 MW-03 cần chốt phạm vi riêng. Thử nghiệm MW-02 dùng quyền Warehouse hiện hành. Vai trò Sales riêng và rollout production cần Owner decision riêng.
@@ -65,6 +65,10 @@ Client gửi Create/Update theo DTO phẳng, khóa editor khi đang lưu và gi�
 Đã bàn giao Caddyfile trial, manifest có checksum từng file và launcher activate/serve. Caddy 2.11.2 đã validate và chạy routing matrix HTTP/HTTPS loopback. Đổi release vẫn tải được lazy chunk của tab cũ và giữ input qua rollback. Sau khi dừng/mở lại Caddy và MyWHMS trên cùng LocalDB, Draft đã lưu được Retrieve chính xác. Chromium đã chạy 360 và 390 CSS px. [Kết quả và định danh artifact](../acceptance/MW-01D.md).
 
 Thiết bị Android Chrome/iOS Safari, trust trên thiết bị, target host và production Sales authorization còn NOT_VERIFIED. Receipt giữ riêng SHA đã thực thi và SHA được review/merge. Quyết định đưa vào sử dụng thật thuộc phạm vi Owner riêng. [Acceptance](../acceptance/ACCEPTANCE_MATRIX.md) · [Ca thiết bị](../../tests/integration/mw-01d/README.md#kiểm-tra-thiết-bị-thật).
+
+## MW-02 — vòng đời đơn bán đã lưu
+
+**Closeout 2026-12-13:** Owner phê duyệt [PR #6](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/6) tại HEAD `18c5b7fd43fb9528a023d6b11ea498ea95bdbb88`; Main CI PASS tại merge `68f6170ebe75eb8b5092cde734efd94e15dba904`. F06-01/F06-02 VERIFIED FIXED. Local Caddy dev/LocalDB 8/8 ca gốc và 10/10 ca requalification tại `f1ad746af335aa8c48f012420c918ec6e432442a`, cùng backend `a4e97dcfbf9cece6e669bac209683628fe7c45a2`; giữ SHA gốc theo [closeout](../acceptance/MW-02.md#closeout--2026-12-13). Confirm giữ hàng; Cancel/Close giải phóng lượng giữ còn lại, đối chiếu revision và phiếu giao, xử lý lỗi nghiệp vụ rõ ràng và khóa kết quả chưa rõ trong tab. Không tự retry/replay. Production Sales authorization, thiết bị thật/CA trust và target host chưa kiểm chứng. MW-03 cần phê duyệt phạm vi riêng.
 
 ## Nguyên tắc giao việc
 

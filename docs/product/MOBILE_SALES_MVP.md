@@ -1,6 +1,6 @@
 # Màn mẫu bán hàng trên mobile web
 
-Ngày: 2026-12-12. **MW-01A và MW-01B đã OWNER_ACCEPTED / CLOSED** trong phạm vi demo và đọc dữ liệu thật qua Caddy dev với fixture tổng hợp. MW-01C đã **OWNER_ACCEPTED / CLOSED**, Main CI PASS, trong phạm vi ghi Draft thật qua Caddy dev và recovery trong tab với dữ liệu tổng hợp. MW-01D đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi artifact tĩnh, stop/reopen và rollback trên Windows loopback. Thiết bị thật, device CA trust, target host và production Sales policy còn `NOT_VERIFIED`. [MW-01A](../acceptance/MW-01A.md) · [MW-01B](../acceptance/MW-01B.md#closeout--2026-12-12) · [MW-01C](../acceptance/MW-01C.md) · [MW-01D](../acceptance/MW-01D.md).
+Ngày: 2026-12-12. **MW-01A và MW-01B đã OWNER_ACCEPTED / CLOSED** trong phạm vi demo và đọc dữ liệu thật qua Caddy dev với fixture tổng hợp. MW-01C đã **OWNER_ACCEPTED / CLOSED**, Main CI PASS, trong phạm vi ghi Draft thật qua Caddy dev và recovery trong tab với dữ liệu tổng hợp. MW-01D đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi artifact tĩnh, stop/reopen và rollback trên Windows loopback. Thiết bị thật, device CA trust, target host và production Sales policy còn `NOT_VERIFIED`. [MW-01A](../acceptance/MW-01A.md) · [MW-01B](../acceptance/MW-01B.md#closeout--2026-12-12) · [MW-01C](../acceptance/MW-01C.md) · [MW-01D](../acceptance/MW-01D.md). MW-02 đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi Confirm/Cancel/Close và reservation với dữ liệu tổng hợp qua Caddy dev/LocalDB. [MW-02](../acceptance/MW-02.md#closeout--2026-12-13).
 
 Tài liệu này cụ thể hóa màn mẫu bằng React + TypeScript + Vite + Ant Design Mobile và TanStack Router/Query đã được Owner chọn. Các giới hạn MVP dưới đây là đề xuất triển khai để giữ increment nhỏ; không phải chính sách nghiệp vụ mới đã được Owner phê duyệt.
 
@@ -28,7 +28,7 @@ UI ưu tiên danh sách gọn và panel chỉnh một dòng. Kích thước vùn
 | Có trong màn mẫu | Để sau màn mẫu |
 |---|---|
 | Đăng nhập bằng cơ chế backend; bootstrap ngữ cảnh | SSO/JWT/BFF mới; đóng gói native |
-| List/Retrieve/Create/Update đơn Draft | Confirm/Cancel/Close, giữ hàng, giao hàng, xuất kho |
+| List/Retrieve/Create/Update đơn Draft; MW-02 bổ sung Confirm/Cancel/Close và giữ/giải phóng hàng | Giao hàng, xuất kho, thu tiền từ mobile |
 | Tra cứu khách hàng, sản phẩm và kho được phép | CRUD danh mục, phân tuyến, gán khách hàng cho nhân viên |
 | Chỉnh số lượng/đơn giá, giữ số chính xác | Chiết khấu, khuyến mãi, hạn mức, bảng giá mới |
 | Giữ editor trong bộ nhớ khi chuyển panel và lỗi phục hồi | Lưu nháp bền trong IndexedDB, offline writes, tự đồng bộ |

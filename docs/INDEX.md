@@ -1,6 +1,6 @@
 # Mục lục triển khai
 
-Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER_ACCEPTED / CLOSED)**, backend **MW-BE-01 (Main CI PASS)**, tích hợp đọc **MW-01B (OWNER_ACCEPTED / CLOSED; Main CI PASS)**, ghi Draft **MW-01C (OWNER_ACCEPTED / CLOSED; Main CI PASS)** và trial tĩnh **MW-01D (OWNER_ACCEPTED / CLOSED; Main CI PASS trên phạm vi Windows loopback trial)**.
+Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER_ACCEPTED / CLOSED)**, backend **MW-BE-01 (Main CI PASS)**, tích hợp đọc **MW-01B (OWNER_ACCEPTED / CLOSED; Main CI PASS)**, ghi Draft **MW-01C (OWNER_ACCEPTED / CLOSED; Main CI PASS)** trial tĩnh **MW-01D (OWNER_ACCEPTED / CLOSED; Main CI PASS trên phạm vi Windows loopback trial)** và vòng đời đơn **MW-02 (OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED; dữ liệu tổng hợp Caddy dev/LocalDB)**.
 
 | Tài liệu | Nội dung cần dùng |
 |---|---|
@@ -20,7 +20,7 @@ Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER
 | [MW-01B receipt và closeout](acceptance/MW-01B.md#closeout--2026-12-12) | Client live, Caddy dev, kiểm chứng đọc, session, kho, provenance và Owner acceptance |
 | [MW-01C receipt và closeout](acceptance/MW-01C.md#closeout--2026-12-12) | Ghi Draft, precision, xung đột, khóa phiên/quyền, mất ACK và bằng chứng Caddy dev |
 | [MW-01D receipt và closeout](acceptance/MW-01D.md#closeout--2026-12-12) | Artifact tĩnh, release/rollback, stop/reopen, F05-01/F05-02, Owner acceptance, Main CI và gate còn chờ |
-| [MW-02](acceptance/MW-02.md) | Phạm vi Confirm, Cancel, Close và các ca kiểm chứng bằng dữ liệu tổng hợp |
+| [MW-02 receipt và closeout](acceptance/MW-02.md#closeout--2026-12-13) | Confirm, Cancel, Close; reservation, F06-01/F06-02, Owner acceptance, Main CI và giới hạn |
 | [Documentation baseline](acceptance/MW-00.md) | Phạm vi đối chiếu và kiểm tra cho commit tài liệu |
 
 ## Cách đọc trạng thái

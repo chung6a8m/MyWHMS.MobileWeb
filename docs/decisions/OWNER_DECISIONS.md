@@ -9,7 +9,7 @@ Ngày ghi nhận: **2026-12-12**. Owner: Phạm Chung. Nguồn phê duyệt là 
 | OWN-MW-01 | Repo riêng + build riêng + triển khai riêng; Caddy cung cấp cùng origin | Client có vòng đời source/artifact riêng. Caddy ghép URL công khai; backend MyWHMS tiếp tục thực thi nghiệp vụ. |
 | OWN-MW-02 | React + TypeScript + Vite + Ant Design Mobile cho màn mẫu đầu tiên; giữ TanStack Router/Query | Không thay sang Ionic/Framework7 hoặc framework SPA khác khi triển khai mẫu. Đánh giá bằng luồng bán hàng cụ thể. |
 | OWN-MW-03 | Soạn và commit hồ sơ phục vụ triển khai vào repo MobileWeb | Phê duyệt công việc tài liệu và commit hiện tại; chưa phải nghiệm thu runtime hoặc lệnh triển khai production. |
-| OWN-MW-04 | MW-02 gồm Confirm, Cancel và Close theo API hiện có, nghiệm thu bằng dữ liệu tổng hợp | Dùng quyền và quy tắc kho hiện hành của MyWHMS. Nghiệm thu runtime là bước riêng. |
+| OWN-MW-04 | MW-02 gồm Confirm, Cancel và Close theo API hiện có, nghiệm thu bằng dữ liệu tổng hợp | Dùng quyền và quy tắc kho hiện hành của MyWHMS. Owner đã chấp nhận phạm vi triển khai ngày 2026-12-13 tại HEAD `18c5b7fd43fb9528a023d6b11ea498ea95bdbb88`; [closeout MW-02](../acceptance/MW-02.md#closeout--2026-12-13). Không phê duyệt rollout production. |
 
 ## Mặc định kỹ thuật được chọn để triển khai kế hoạch
 

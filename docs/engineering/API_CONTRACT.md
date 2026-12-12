@@ -31,7 +31,7 @@ Màn mẫu tạo đơn với đơn vị cơ sở, `TaxId: null`. Draft có thu�
 - `Id`, `Revision` và `LineId` là chuỗi chữ số biểu diễn số nguyên dương trong miền Int64, tối đa `9223372036854775807`. `WarehouseId`, `CustomerId`, `ProductId`, `UnitMeasureId` và `TaxId` dùng int32 theo DTO, riêng `TaxId` có thể là `null`. Client cấp `LineId` duy nhất trong đơn và giữ ID của các dòng còn lại khi sửa, xóa hoặc sắp xếp.
 - `Quantity`, `UnitPrice`: chuỗi decimal invariant, dấu `.`, không phân tách hàng nghìn/ký hiệu mũ, tối đa 13 chữ số phần nguyên và 6 chữ số lẻ. Quantity > 0, UnitPrice >= 0. UI giữ chuỗi khi nhập; chuẩn hóa có chủ ý, không `parseFloat` rồi serialize lại.
 - `OrderDate`: ngày lịch `yyyy-MM-dd`, không đổi qua UTC làm lệch ngày. Ngày nhận từ `Entity.OrderDate` phải được adapter xác nhận định dạng thực tế trước khi đưa vào picker.
-- Draft có ít nhất một dòng hợp lệ. State backend: `Draft=1`, `Confirmed=2`, `Closed=3`, `Cancelled=4`. Màn mẫu chỉ Create/Update/Retrieve Draft; các state khác hiển thị read-only. Confirm có nghiệp vụ reservation, nằm ở MW-02.
+- Draft có ít nhất một dòng hợp lệ. State backend: `Draft=1`, `Confirmed=2`, `Closed=3`, `Cancelled=4`. Màn mẫu MW-01C chỉ Create/Update/Retrieve Draft; các state khác không sửa Draft. MW-02 bổ sung Confirm/Cancel/Close trên bản đã lưu theo quyền và trạng thái; xem mục 4 và [closeout](../acceptance/MW-02.md#closeout--2026-12-13).
 - Tổng tiền phía client nếu có phải ghi là tạm tính; dùng decimal chính xác và cùng chính sách làm tròn được kiểm chứng. Giá trị đã xác nhận từ server là chuẩn. Không hiển thị số tổng Draft thiếu/null như giá trị đã chốt.
 
 Nguồn: [Sales DTO][sales-dto], [SalesOrder row][sales-row], [Sales business service][sales-service], [Sales states][sales-states].
