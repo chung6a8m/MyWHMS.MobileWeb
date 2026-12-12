@@ -28,7 +28,7 @@ Chi tiết cache, proxy, HTTPS và rollback nằm trong [Deployment](../engineer
 
 ## 2. Contract thay cho phụ thuộc source
 
-Client lấy danh tính, capability và warehouse qua bootstrap versioned được nêu trong [API contract](../engineering/API_CONTRACT.md). Đây là backend companion chưa triển khai. Không scrape HTML login, đọc biến Razor hoặc coi việc tải được `index.html` là đã đăng nhập.
+Client lấy danh tính, capability và warehouse qua bootstrap versioned được nêu trong [API contract](../engineering/API_CONTRACT.md). Backend companion đã merge tại MyWHMS PR #37; xem [receipt MW-BE-01](../acceptance/MW-BE-01.md). Client live chưa được tích hợp. Không scrape HTML login, đọc biến Razor hoặc coi việc tải được `index.html` là đã đăng nhập.
 
 Hợp đồng tách bốn lớp:
 

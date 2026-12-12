@@ -4,14 +4,14 @@ Read [docs/INDEX.md](docs/INDEX.md), [Owner decisions](docs/decisions/OWNER_DECI
 
 ## Scope and truthfulness
 
-- MW-00 was documentation only. MW-01A is OWNER_ACCEPTED / CLOSED for the frontend foundation and mock draft workflow; read [its closeout](docs/acceptance/MW-01A.md#closeout--2026-12-12) for exact evidence and limits. MW-BE-01 and MW-01B remain next planned integration increments. Planned bootstrap endpoints and Caddy examples are not implemented evidence; live integration and real-device readiness remain NOT_VERIFIED.
+- MW-00 was documentation only. MW-01A is OWNER_ACCEPTED / CLOSED for the frontend foundation and mock draft workflow; read [its closeout](docs/acceptance/MW-01A.md#closeout--2026-12-12) for exact evidence and limits. MW-BE-01 is OWNER_ACCEPTED / MERGED for the backend companion only; see [its receipt](docs/acceptance/MW-BE-01.md) for Main CI status and limits. MW-01B is the next planned client increment after backend Main CI confirmation. Live integration, Caddy and real-device readiness remain NOT_VERIFIED.
 - Owner-approved decisions and engineering defaults are separate in the decision register. Implement routine details within that scope; escalate actual business-policy changes, not ordinary coding choices.
 - Use one focused PR per increment. Do not auto-merge, deploy production, change DNS, or modify the backend repository without corresponding task authorization. A backend companion is a documented dependency, not permission to edit another repo.
 - English code identifiers; Vietnamese primary UX with a vi/en localization seam. Frontend source uses UTF-8 without BOM and LF; future PowerShell files use the declared editor settings.
 
 ## Contracts and user data
 
-- Revalidate the recorded backend SHA and API contract before live integration. Treat the versioned mobile bootstrap as a proposed backend addition until verified.
+- Revalidate the recorded backend SHA and API contract before live integration. Use the merged mobile-v1 bootstrap contract and qualify the actual running backend; do not attribute backend-only evidence to the live client.
 - Authenticate through the existing server session. Keep API URLs same-origin and send the required CSRF and expected-account headers. No token or secret in `VITE_*`, source, logs or browser persistent storage.
 - Backend authorizes every operation and warehouse. Hiding UI or detecting permissions is not proof of Sales role membership or a sales-only security boundary.
 - Preserve document IDs, revisions and decimal quantities/prices as contract strings. Do not coerce them to JavaScript `number` or silently replace unsupported fields.

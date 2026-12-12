@@ -2,7 +2,7 @@
 
 ## Trạng thái và nguồn chuẩn
 
-Tài liệu thiết kế ngày 2026-12-12. Backend đối chiếu: `chung6a8m/MyWHMS` tại **`4609ccafcf424718c17a11169769c552f1392ed1`**. Các endpoint trong mục 1 đã có trong source; chưa chạy kiểm chứng tích hợp MobileWeb. Mục 2 là công việc backend **MW-BE-01**, chưa được triển khai bởi commit tài liệu này.
+Tài liệu thiết kế ngày 2026-12-12. Backend đối chiếu: `chung6a8m/MyWHMS` tại **`4609ccafcf424718c17a11169769c552f1392ed1`**. Các endpoint trong mục 1 đã có trong source; chưa chạy kiểm chứng tích hợp MobileWeb. MW-BE-01 đã được triển khai và merge qua [MyWHMS PR #37](https://github.com/chung6a8m/MyWHMS/pull/37) tại `a4e97dcfbf9cece6e669bac209683628fe7c45a2`. Mục 2 là hợp đồng đã triển khai trên backend; [receipt](../acceptance/MW-BE-01.md) phân biệt bằng chứng backend, Main CI và client chưa kiểm chứng.
 
 Client gọi URL tương đối bắt đầu bằng `/Services/` hoặc `/Account/`, qua cùng origin. JSON dùng tên thuộc tính PascalCase đúng backend; không tự thêm wrapper `data`, chuyển toàn bộ ID thành số, hoặc đổi Sales request sang `SaveRequest.Entity`.
 
@@ -34,9 +34,9 @@ Màn mẫu tạo đơn với đơn vị cơ sở, `TaxId: null`. Draft có thu�
 
 Nguồn: [Sales DTO][sales-dto], [SalesOrder row][sales-row], [Sales business service][sales-service], [Sales states][sales-states].
 
-## 2. Hợp đồng cần bổ sung: MW-BE-01
+## 2. Hợp đồng backend đã triển khai: MW-BE-01
 
-**Đề xuất mới:** `GET /Services/Mobile/V1/Bootstrap`. Endpoint này **chưa tồn tại** tại baseline. Companion PR trong MyWHMS phải triển khai, kiểm chứng và cập nhật tài liệu backend đang mô tả “No separate SPA”; native MVC vẫn là client hiện hữu.
+`GET /Services/Mobile/V1/Bootstrap` đã triển khai sau baseline khảo sát. [Source bootstrap](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/src/MyWHMS.Web/Modules/Mobile/MobileBootstrapController.cs) · [Hợp đồng backend và ma trận quyền](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/docs/engineering/MW-BE-01-MOBILE-API.md). Native MVC vẫn là client hiện hữu; không có client live execution trong bằng chứng MW-BE-01.
 
 ```ts
 type MobileBootstrapV1 = {
@@ -59,11 +59,15 @@ type MobileBootstrapV1 = {
 
 Yêu cầu: active principal; `Cache-Control: no-store`; cấp `CSRF-TOKEN` hiện hành; kiểm tra expected-account khi có header; phiên bị đổi không được trả context tài khoản mới cho editor cũ. Bootstrap là passive check, không tự gia hạn ticket. Thời gian lấy từ ticket thật, không tính giả từ đồng hồ client. Sai phiên bản schema hoặc thiếu field bắt buộc phải chặn ghi và báo client không tương thích.
 
+Bootstrap success trả HTTP 200 JSON và cấp cookie `CSRF-TOKEN`; gửi request token qua `X-CSRF-TOKEN` cho POST, kể cả List/Retrieve. Anonymous/expired trả JSON 401 `NotLoggedIn`; inactive trả 401 với header `X-MyWHMS-Session-Error: AccountInactive` và JSON `NotLoggedIn`; sai expected-account trả 409 `AccountChanged`. Các lỗi phiên không trả context; unsupported version path trả 404. Success và lỗi phiên `no-store`. Initial bootstrap có thể không gửi expected-account; sau khi xác lập account phải gửi ID chính xác. Client chặn ghi khi response không tương thích.
+
 `Permissions` là quyền hiệu lực do server tính. `Capabilities` phục vụ hiển thị và preflight, không thay authorization của từng request. `Warehouses` là danh sách đọc được, không tự chứng minh quyền ghi. Backend hiện không trả role membership qua `UserData`; không suy ra “thuộc vai trò Sales” từ một tập quyền.
 
-Baseline dùng `Warehouse:*` chung cho nhiều module. Màn mẫu tích hợp dùng tài khoản thử với quyền đã được xác định rõ. Trước triển khai cho vai trò chỉ được bán hàng, MW-BE-01 phải ghi nhận ma trận quyền backend và xử lý mọi đường truy cập liên quan; thêm mobile-access gate hoặc ẩn menu không thu hẹp quyền của các endpoint hiện có. Nếu role không được đọc toàn bộ master data, bổ sung projection read-only với field allowlist và permission riêng, cùng contract test. Không âm thầm cấp `MasterData:Manage`/quyền kho rộng hơn để vượt lỗi truy cập.
+Backend dùng `Warehouse:*` chung cho nhiều module. Trial account không phải admin, có `MasterData:Read`, `Warehouse:View`, `Warehouse:Create`, `Warehouse:Update` và grant kho rõ ràng; các capabilities read/create/update ánh xạ tương ứng View/Create/Update. Ma trận quyền thực tế đã ghi trong [hợp đồng backend](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/docs/engineering/MW-BE-01-MOBILE-API.md#effective-permissions-for-the-synthetic-trial-account), gồm các đường đọc/ghi ngoài UI mobile. Trước rollout cho Sales thật cần Owner decision và backend qualification riêng; thêm mobile-access gate hoặc ẩn menu không thu hẹp quyền của các endpoint hiện có. Nếu role không được đọc toàn bộ master data, bổ sung projection read-only với field allowlist và permission riêng, cùng contract test. Không âm thầm cấp `MasterData:Manage`/quyền kho rộng hơn để vượt lỗi truy cập.
 
-Giải pháp tạm để khảo sát baseline là gọi `SessionStatus` lấy UserId, rồi gọi lại với header khớp và các refresh flags. Đây không được xem là bootstrap v1 đã hoàn thành. Client production không tải Razor metadata, eval dynamic script hoặc import code Serenity UI.
+Lookup đã qualified trên backend: dùng POST Customer/List và Product/List, `ContainsText`, `Sort: ["Name", "Id"]`, `Skip` và `Take` dương, `ColumnSelection: 3` và `IncludeColumns` tường minh. Customer gồm `Id`, `Number`, `Name`; Product thêm `BaseUnitMeasureId`, `BaseUnitMeasureName`, `UnitPriceText` và `Criteria: [["Physical"], "=", true]`. Đọc `Entities`, `TotalCount`; đây không phải field-level authorization mới. Chi tiết: [lookup contract](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/docs/engineering/MW-BE-01-MOBILE-API.md#lookup-requests-for-the-trial-client).
+
+Dùng bootstrap v1 cho live adapter thay vì đường khảo sát SessionStatus hai bước. Client production không tải Razor metadata, eval dynamic script hoặc import code Serenity UI.
 
 ## 3. Adapter, lỗi và tương thích
 

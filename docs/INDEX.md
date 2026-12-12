@@ -1,13 +1,13 @@
 # Mục lục triển khai
 
-Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00** và nền tảng demo **MW-01A (OWNER_ACCEPTED / CLOSED trong phạm vi demo)**.
+Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, nền tảng demo **MW-01A (OWNER_ACCEPTED / CLOSED trong phạm vi demo)** và receipt backend **MW-BE-01 (OWNER_ACCEPTED / MERGED; Main CI pending)**.
 
 | Tài liệu | Nội dung cần dùng |
 |---|---|
 | [Owner decisions](decisions/OWNER_DECISIONS.md) | Hai lựa chọn Owner đã chốt, mặc định kỹ thuật, phạm vi cần quyết định sau |
 | [Architecture](architecture/ARCHITECTURE.md) | Ranh giới client/backend, cùng origin, cấu trúc dự kiến, hợp đồng giữa các lớp |
 | [Mobile Sales MVP](product/MOBILE_SALES_MVP.md) | Luồng bán hàng mẫu, phạm vi hỗ trợ và hành vi UI |
-| [API contract](engineering/API_CONTRACT.md) | Nguồn backend được đối chiếu, API hiện hữu, API cần thêm, precision và lỗi |
+| [API contract](engineering/API_CONTRACT.md) | Nguồn backend được đối chiếu, API hiện hữu, bootstrap v1 đã merge, precision và lỗi |
 | [Session and drafts](engineering/SESSION_AND_DRAFTS.md) | Cookie/CSRF/account binding, hết phiên, mất phản hồi, giữ dữ liệu |
 | [Development workflow](engineering/DEVELOPMENT_WORKFLOW.md) | Làm việc trên Windows laptop, mock/live/trial, kiểm chứng theo ảnh hưởng |
 | [Deployment](engineering/DEPLOYMENT.md) | Caddy, đường dẫn, HTTPS, artifact, cache và rollback |
@@ -16,6 +16,7 @@ Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00** và nền tảng demo
 | [Acceptance matrix](acceptance/ACCEPTANCE_MATRIX.md) | Các gate MW-G01..MW-G10, bằng chứng và trạng thái |
 | [MW-01A implementation plan](superpowers/plans/2026-12-12-mobile-foundation.md) | Kế hoạch chi tiết cho foundation và màn mẫu có dữ liệu mô phỏng |
 | [MW-01A receipt](acceptance/MW-01A.md) | Phạm vi mô phỏng, kết quả kiểm chứng, Owner acceptance và closeout |
+| [MW-BE-01 receipt](acceptance/MW-BE-01.md) | Backend companion đã merge, provenance, quyền trial, Main CI và giới hạn |
 | [Documentation baseline](acceptance/MW-00.md) | Phạm vi đối chiếu và kiểm tra cho commit tài liệu |
 
 ## Cách đọc trạng thái

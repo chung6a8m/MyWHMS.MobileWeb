@@ -1,6 +1,6 @@
 # Roadmap MyWHMS.MobileWeb
 
-Baseline hồ sơ: **2026-12-12**. Backend khảo sát: `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc; **MW-01A đã OWNER_ACCEPTED / CLOSED** trong phạm vi foundation và demo (PR #2). Các increment tích hợp tiếp theo vẫn ở trạng thái **PLANNED**. Kết quả thực thi theo [hồ sơ MW-01A](../acceptance/MW-01A.md).
+Baseline hồ sơ: **2026-12-12**. Backend khảo sát: `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc; **MW-01A đã OWNER_ACCEPTED / CLOSED** trong phạm vi foundation và demo (PR #2). MW-BE-01 đã **OWNER_ACCEPTED / MERGED**, chờ Main CI để hoàn tất closeout; các increment client tích hợp tiếp theo vẫn **PLANNED**. Kết quả thực thi theo [hồ sơ MW-01A](../acceptance/MW-01A.md).
 
 ## Mục tiêu sử dụng đầu tiên
 
@@ -10,7 +10,7 @@ Trên browser mobile, tài khoản thử có quyền phù hợp mở `/m/`, đă
 |---|---|---|---|
 | **MW-00** | Tài liệu kiến trúc, API/session, laptop, roadmap, acceptance và hướng dẫn agent được commit | Hai Owner decisions | Kiểm tra tài liệu; không runtime PASS |
 | **MW-01A** (CLOSED) | UI mẫu độc lập: list/new/detail, popup lookup, editor; fixture rõ nhãn; toolchain/lockfile/CI tối thiểu | MW-00 | MW-G01, phần mô phỏng của G04/G06/G07/G08 |
-| **MW-BE-01** | Backend companion: bootstrap JSON versioned, lookup/projection và permission mapping đã xác định; tài liệu backend đồng bộ | MW-00; PR riêng trong MyWHMS | MW-G03/G04/G05, regression backend liên quan |
+| **MW-BE-01** (OWNER_ACCEPTED / MERGED; Main CI pending) | Backend companion: bootstrap JSON versioned, lookup/projection và permission mapping đã xác định; tài liệu backend đồng bộ | MW-00; PR riêng trong MyWHMS | MW-G03/G04/G05, regression backend liên quan |
 | **MW-01B** | Client đăng nhập, bootstrap và tra cứu dữ liệu thật qua cùng origin; Caddy dev profile | MW-01A + MW-BE-01 | MW-G02/G03/G04/G05, account cache |
 | **MW-01C** | Create/Update/Retrieve Draft thật; revision conflicts, unknown save outcome, hết phiên và dữ liệu đang nhập | MW-01B | MW-G04/G05/G06/G07 |
 | **MW-01D** | Static artifact, Caddy trial, release/rollback, stop/reopen, browser/thiết bị thật và hồ sơ mẫu hoàn chỉnh | MW-01C | MW-G02/G08/G09/G10; tổng hợp mọi gate áp dụng |
@@ -23,13 +23,15 @@ MW-G10 theo dõi bằng chứng của từng increment. Phạm vi rà soát MW-0
 
 ## MW-01A — foundation và UI mô phỏng
 
-**Closeout 2026-12-12:** Owner chấp nhận phạm vi demo tại PR #2 HEAD `d7da81ab8a379d72181613b574afad29b0d8282f`; main CI PASS tại merge commit `2e2820ed73f0d7746d157dcb2ace0febe1e48c67`. F02-01/F02-02 VERIFIED FIXED. [Hồ sơ closeout](../acceptance/MW-01A.md#closeout--2026-12-12). Mốc tiếp theo là MW-BE-01, rồi MW-01B; không tự mở rộng phạm vi hoặc sửa backend.
+**Closeout 2026-12-12:** Owner chấp nhận phạm vi demo tại PR #2 HEAD `d7da81ab8a379d72181613b574afad29b0d8282f`; main CI PASS tại merge commit `2e2820ed73f0d7746d157dcb2ace0febe1e48c67`. F02-01/F02-02 VERIFIED FIXED. [Hồ sơ closeout](../acceptance/MW-01A.md#closeout--2026-12-12). Sau MW-BE-01, mốc tiếp theo là MW-01B; không tự mở rộng phạm vi hoặc sửa backend.
 
 Ứng dụng gồm shell dưới `/m/`, locale vi/en, danh sách đơn, tra cứu dạng popup và editor Draft. Bản demo có fixture với hai tài khoản và các tình huống tải/lỗi/forbidden/expired/unknown outcome. Bản live hiển thị trạng thái chưa kết nối. [Kế hoạch triển khai](../superpowers/plans/2026-12-12-mobile-foundation.md) · [Hồ sơ kiểm chứng](../acceptance/MW-01A.md).
 
 Đầu ra nghiệm thu là chạy được một luồng UI cụ thể và kiểm chứng các hành vi client đã chọn. Chưa chứng minh security backend, lưu SQL, production deployment hoặc người dùng Sales thật.
 
 ## MW-BE-01 — hợp đồng tích hợp backend
+
+**2026-12-12:** Owner phê duyệt [MyWHMS PR #37](https://github.com/chung6a8m/MyWHMS/pull/37) tại HEAD `cb902cd407144ff17666e4404b65ea8908c8bf04`; merge `a4e97dcfbf9cece6e669bac209683628fe7c45a2`. Backend companion đã LOCAL_VERIFIED / PR CI VERIFIED / OWNER_ACCEPTED; E37-01 resolved. Main CI đang được kiểm tra, chưa ghi CLOSED. [Hồ sơ nghiệm thu](../acceptance/MW-BE-01.md) · [Hợp đồng backend](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/docs/engineering/MW-BE-01-MOBILE-API.md). Phạm vi chỉ gồm synthetic trial, không phải Sales authorization thật. Các mục dưới đây là phạm vi đã giao của companion, không phải yêu cầu triển khai lại.
 
 Phải có task/PR riêng ở MyWHMS khi được giao thực hiện. Hồ sơ này không sửa backend hoặc cấp quyền triển khai vào repo đó.
 
@@ -44,7 +46,7 @@ Không cần BFF/JWT để thực hiện companion này. HTTPS/forwarded-header 
 
 ## MW-01B — session và read integration
 
-Thay fixture adapter bằng transport thật, giữ wire DTO chính xác. Có thể bật riêng mode mock/live theo command; không có silent fallback. Kiểm chứng login return URL, API Content-Type, CSRF token mới, expected account, compatibility mismatch, kho bị thu hồi và stale response sau account switch. Không mở nút lưu thật cho tới MW-01C.
+Sau khi Main CI MW-BE-01 được xác nhận, thay fixture adapter bằng transport thật, giữ wire DTO chính xác. Đọc [hồ sơ MW-BE-01](../acceptance/MW-BE-01.md) và đối chiếu backend đang chạy với SHA đã merge; không chạy lại toàn bộ suite nếu delta không ảnh hưởng. Có thể bật riêng mode mock/live theo command; không có silent fallback. Kiểm chứng login return URL, API Content-Type, CSRF token mới, expected account, compatibility mismatch, kho bị thu hồi và stale response sau account switch. Không mở nút lưu thật cho tới MW-01C.
 
 ## MW-01C — lưu Draft và phục hồi
 
