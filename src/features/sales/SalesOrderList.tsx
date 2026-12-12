@@ -34,7 +34,7 @@ export function SalesOrderList() {
       <div className="page-heading">
         <h1 id="orders-heading">{t.orders}</h1>
         {canStartDraft(context, live) && <Link className="primary-link" to="/sales/orders/new">
-          <span aria-hidden="true">+</span> {live ? t.previewDraft : t.newDraft}
+          <span aria-hidden="true">+</span> {t.newDraft}
         </Link>}
       </div>
       <div className="filters">

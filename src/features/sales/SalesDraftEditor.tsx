@@ -24,18 +24,23 @@ import { useSaveDraft } from './use-save-draft'
 
 type DraftPanel = { kind: 'warehouse' | 'customer' | 'product' | 'compare' } | { kind: 'line'; lineId: string }
 
-function CompareOrder({ id }: { id: string }) {
+function CompareOrder({ id, onReplace }: { id: string; onReplace?: (order: OrderDetails) => void }) {
+  const t = useMessages()
   const result = useOrder(id, { compare: true })
-  if (!result.isSuccess) {
+  if (result.isFetching || !result.isSuccess) {
     return <ReadState pending={result.isPending || result.isFetching} error={result.error} retry={() => void result.refetch()} />
   }
   return (
     <div>
       <strong>{result.data.summary.Number} · {result.data.summary.CustomerName}</strong>
       <p>{result.data.summary.WarehouseName} · {result.data.summary.OrderDate}</p>
+      <p>{t.revision} {result.data.summary.Revision}</p>
       <ul className="line-list">{result.data.lines.map(line => (
         <li key={line.LineId} className="line-tile"><LineFacts line={line} /></li>
       ))}</ul>
+      {onReplace && <Button color="danger" fill="outline" onClick={() => onReplace(result.data)}>
+        {t.loadCurrent}
+      </Button>}
     </div>
   )
 }
@@ -48,7 +53,8 @@ export function SalesDraftEditor({ initial, readFailed = false }: { initial: Ord
   const userId = context?.UserId ?? ''
   const draftId = initial?.summary.Id ?? 'new'
   const canEdit = initial
-    ? !live && Boolean(context?.Capabilities.CanUpdateSalesDraft) && !initial.unsupported.length
+    ? Boolean(context?.Capabilities.CanUpdateSalesDraft)
+      && (!live || Boolean(context?.Permissions.includes('MasterData:Read'))) && !initial.unsupported.length
     : canStartDraft(context, live)
   const [remembered] = useState(() => canEdit ? memory.read(userId, draftId) : undefined)
   const permittedWarehouse = !remembered?.form.warehouseId ||
@@ -57,7 +63,7 @@ export function SalesDraftEditor({ initial, readFailed = false }: { initial: Ord
     <section aria-labelledby="draft-heading">
       <Link className="back-link" to="/sales/orders"><span aria-hidden="true">‹</span> {t.back}</Link>
       <div className="page-heading">
-        <h1 id="draft-heading">{initial ? t.order + ' ' + initial.summary.Number : live ? t.previewDraft : t.newDraft}</h1>
+        <h1 id="draft-heading">{initial ? t.order + ' ' + initial.summary.Number : t.newDraft}</h1>
         <StatusChip state={initial?.summary.State ?? 1} />
       </div>
       {live && !initial && !canEdit ? <p role="alert">{t.forbidden}</p> : !permittedWarehouse ? <p role="alert">{t.scope}</p> : (
@@ -91,6 +97,7 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
   const allowLeave = useRef(false)
   const [notice, setNotice] = useState('')
   const [revision, setRevision] = useState(remembered?.revision ?? initial?.summary.Revision)
+  const [waitingRevision, setWaitingRevision] = useState<string>()
   const [dirty, setDirty] = useState(Boolean(remembered))
   const highest = useRef<string | null>(remembered?.highestLineId ?? null)
   const { control, subscribe, getValues, reset, setValue } = useForm<DraftForm>({
@@ -103,11 +110,11 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
   function saved(ack: SaveAck, { input, snapshot }: DraftSubmission) {
     const { form } = snapshot
     const normalizedLines = form.lines.map((line, index) => ({ ...line, ...input.Lines[index] }))
-    reset({ ...form, lines: normalizedLines })
+    if (!live) reset({ ...form, lines: normalizedLines })
     const warehouse = context?.Warehouses.find(item => item.Id === input.WarehouseId)
-    if (initial && warehouse && form.customer) {
+    if (initial) void queryClient.cancelQueries({ queryKey: detailKey, exact: true })
+    if (!live && initial && warehouse && form.customer) {
       // A slow Retrieve must not reopen the editor with the pre-ACK revision.
-      void queryClient.cancelQueries({ queryKey: detailKey, exact: true })
       queryClient.setQueryData<OrderDetails>(detailKey, {
         ...initial,
         summary: {
@@ -122,28 +129,29 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
         lines: normalizedLines,
       })
     }
-    setRevision(ack.Revision)
+    if (live && initial) setWaitingRevision(ack.Revision)
+    else setRevision(ack.Revision)
     setDirty(false)
     memory.discard(userId, draftId)
     void queryClient.invalidateQueries({ queryKey: ['mobile'] })
-    Toast.show({ content: t.saved, duration: 2400, position: 'bottom' })
+    Toast.show({ content: live ? t.savedLive : t.saved, duration: 2400, position: 'bottom' })
     if (!initial) {
       allowLeave.current = true
       void navigate({ to: '/sales/orders/$orderId', params: { orderId: ack.Id }, replace: true })
     }
   }
 
-  const { save, state } = useSaveDraft(userId, draftId, saved)
+  const { save, state, resetSave } = useSaveDraft(userId, draftId, saved)
   const saving = state.status === 'saving'
   const unknown = state.status === 'outcomeUnknown'
   const conflict = state.status === 'rejected' && state.code === 'SalesOrderRevisionConflict'
-  const frozen = !canEdit || readFailed || saving || unknown
+  const frozen = !canEdit || readFailed || saving || unknown || Boolean(waitingRevision)
   const panelVisible = Boolean(panel && location.hash === 'panel' && (!frozen || panel.kind === 'compare'))
 
   useLayoutEffect(() => {
-    editable.current = canEdit && !readFailed
+    editable.current = !frozen
     return () => { editable.current = false }
-  }, [canEdit, readFailed])
+  }, [frozen])
 
   useLayoutEffect(() => {
     activePanel.current = panelVisible ? panel : null
@@ -165,6 +173,19 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
       setDirty(true)
     },
   }), [subscribe, memory, userId, draftId, revision])
+
+  useLayoutEffect(() => {
+    if (!live || !initial || dirty) return
+    const current = initial.summary.Revision
+    if (waitingRevision && BigInt(current) < BigInt(waitingRevision)) return
+    if (!waitingRevision && revision === current) return
+    highest.current = null
+    reset(blankDraft(initial))
+    setRevision(current)
+    setWaitingRevision(undefined)
+    setDirty(false)
+    memory.discard(userId, draftId)
+  }, [live, initial, dirty, waitingRevision, revision, reset, memory, userId, draftId])
 
   useEffect(() => {
     closingPanel.current = false
@@ -224,7 +245,7 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
   }
 
   async function submit() {
-    if (live || !canChangeDraft() || activePanel.current || conflict) return
+    if (!canChangeDraft() || activePanel.current || conflict) return
     setNotice('')
     const form = getValues()
     if (!form.warehouseId || !form.customer || !calendarDate.safeParse(form.orderDate).success) {
@@ -242,11 +263,25 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
     await save({ input: payload, snapshot: { form, revision, highestLineId: highest.current } })
   }
 
+  function replaceConflictingDraft(order: OrderDetails) {
+    if (!session.isCurrentGeneration(generation)) return
+    closePanel()
+    void queryClient.cancelQueries({ queryKey: detailKey, exact: true })
+    highest.current = null
+    reset(blankDraft(order))
+    setRevision(order.summary.Revision)
+    setDirty(false)
+    setNotice('')
+    memory.discard(userId, draftId)
+    resetSave()
+    queryClient.setQueryData(detailKey, order)
+  }
+
   let saveError: string | undefined
   if (state.status === 'rejected') {
     const reasons: Record<string, string> = {
       Offline: t.offline, SalesOrderRevisionConflict: t.conflict, AntiforgeryRejected: t.csrf,
-      WarehouseScopeDenied: t.scope, AccessRevoked: t.forbidden, AccountChanged: t.changed,
+      WarehouseScopeDenied: t.scope, AccessRevoked: t.forbidden, AccountChanged: t.changed, NotFound: t.notFound,
     }
     saveError = reasons[state.code] ?? t.invalidSave
   }
@@ -270,7 +305,7 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
     panelBody = <ProductPicker warehouseId={warehouseId} onSelect={product => editPanel(() => addProduct(product))} />
   }
   if (panelVisible && panel?.kind === 'compare' && initial) {
-    panelBody = <CompareOrder id={initial.summary.Id} />
+    panelBody = <CompareOrder id={initial.summary.Id} onReplace={conflict ? replaceConflictingDraft : undefined} />
   }
   if (panelVisible && line) {
     panelBody = <SalesLineEditor line={line} disabled={frozen}
@@ -289,7 +324,6 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
       {!canEdit && <div className="read-only" role="status"><strong>{t.readOnly}</strong>
         {initial?.unsupported.map(reason => <span key={reason}>{restrictions[reason]}</span>)}
       </div>}
-      {live && !initial && canEdit && <p className="read-only">{t.previewDraftHelp}</p>}
       <form className="draft-form" onSubmit={event => { event.preventDefault(); void submit() }}
         inert={panelVisible || undefined}>
         <fieldset className="surface" disabled={frozen}>
@@ -334,9 +368,11 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
         <div className="draft-footer">
           <div className="total"><span>{t.total}</span><strong>{initial?.totals.Total ?? t.pending}</strong></div>
           {(notice || saveError) && <p className="field-error" role="alert">{notice || saveError}</p>}
-          {unknown && <div className="outcome" role="alert"><strong>{t.unknown}</strong><p>{t.reconcile}</p></div>}
-          {initial && conflict && <Button onClick={event => openPanel(event, { kind: 'compare' })}>{t.reviewCurrent}</Button>}
-          {canEdit && !live && <Button type="submit" color="primary" block disabled={frozen || conflict}>
+          {unknown && <div className="outcome" role="alert"><strong>{t.unknown}</strong>
+            <p>{initial ? t.reconcileUpdate : t.reconcile}</p></div>}
+          {initial && (conflict || unknown) && <Button onClick={event => openPanel(event, { kind: 'compare' })}>{t.reviewCurrent}</Button>}
+          {waitingRevision && !readFailed && <p role="status">{t.loading}</p>}
+          {canEdit && <Button type="submit" color="primary" block disabled={frozen || conflict}>
             {saving ? t.saving : t.save}
           </Button>}
           {canEdit && <small>{t.discardHelp}</small>}

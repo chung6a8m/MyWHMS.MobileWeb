@@ -17,6 +17,10 @@ const order = {
   OrderDate: '2026-12-12T00:00:00.000',
 }
 const data = (body: unknown, status = 200, headers?: HeadersInit) => Response.json(body, { status, headers })
+const draft = {
+  WarehouseId: 7, CustomerId: 3, OrderDate: '2026-12-12', TaxId: null,
+  Lines: [{ LineId: '9007199254740997', ProductId: 8, UnitMeasureId: 1, Quantity: '0.125000', UnitPrice: '9999999999999.999999' }],
+}
 
 function stub(response: Response) {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response)
@@ -91,9 +95,12 @@ describe('mobile-v1 live transport (MyWHMS a4e97dcf contract fixtures)', () => {
     }
     const payload = { Entity: order, Lines: [line], HasOpenDeliveries: false }
     const fetch = stub(data(payload))
+    fetch.mockResolvedValueOnce(data(payload)).mockResolvedValueOnce(data({
+      Entities: [{ Id: 8, Physical: true, BaseUnitMeasureId: 1 }], TotalCount: 1,
+    }))
     await expect(liveGateway.retrieveOrder(order.Id, undefined, context)).resolves.toMatchObject({
       summary: { ...order, OrderDate: '2026-12-12' }, lines: [line], taxId: null,
-      totals: { Subtotal: null, TaxAmount: null, Total: null },
+      totals: { Subtotal: null, TaxAmount: null, Total: null }, unsupported: [],
     })
     expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ Id: order.Id })
     fetch.mockResolvedValueOnce(data({ ...payload, Entity: { ...order, WarehouseId: 99 } }))
@@ -108,5 +115,37 @@ describe('mobile-v1 live transport (MyWHMS a4e97dcf contract fixtures)', () => {
     for (const path of ['//outside.example/m/', '/m/../Account', 'https://outside.example/m/']) {
       expect(mobileLoginUrl(path)).toBe('/Account/Login?returnUrl=%2Fm%2F')
     }
+  })
+
+  it('uses flat Create and Update DTOs with bound headers and exact string revisions', async () => {
+    document.cookie = 'CSRF-TOKEN=current; Path=/'
+    const fetch = stub(data({ Id: order.Id, Revision: '1', State: 1 }))
+    await expect(liveGateway.saveDraft(draft, context)).resolves.toMatchObject({ Id: order.Id, Revision: '1' })
+    const update = { ...draft, Id: order.Id, Revision: '9007199254740995' }
+    fetch.mockResolvedValueOnce(data({ Id: order.Id, Revision: '9007199254740996', State: 1 }))
+    await expect(liveGateway.saveDraft(update, context)).resolves.toMatchObject({ Revision: '9007199254740996' })
+    for (const [index, action, body] of [[0, 'Create', draft], [1, 'Update', update]] as const) {
+      const [path, init] = fetch.mock.calls[index]
+      expect(path).toBe('/Services/Sales/SalesOrder/' + action)
+      expect(JSON.parse(String(init?.body))).toEqual(body)
+      expect(new Headers(init?.headers).get('X-MyWHMS-Account')).toBe('42')
+      expect(new Headers(init?.headers).get('X-CSRF-TOKEN')).toBe('current')
+    }
+  })
+
+  it.each([
+    [() => data({ Error: { Code: 'SalesOrderRevisionConflict' } }, 400), 'SalesOrderRevisionConflict'],
+    [() => data({ Error: { Code: 'InvalidSalesOrder' } }, 400), 'ValidationError'],
+    [() => data({ Error: { Code: 'AntiforgeryRejected' } }, 400), 'AntiforgeryRejected'],
+    [() => data({ Error: { Code: 'InternalError' } }, 400), 'OutcomeUnknown'],
+    [() => data({ Error: { Code: 'InvalidSalesOrder' } }, 502), 'OutcomeUnknown'],
+    [() => new Response('<html>login</html>'), 'OutcomeUnknown'],
+    [() => data({ Id: order.Id, State: 1 }), 'OutcomeUnknown'],
+    [() => data({ Id: order.Id, Revision: '2', State: 1 }), 'OutcomeUnknown'],
+  ] as const)('classifies save responses conservatively (%#)', async (response, code) => {
+    document.cookie = 'CSRF-TOKEN=current; Path=/'
+    const fetch = stub(response())
+    await expect(liveGateway.saveDraft(draft, context)).rejects.toMatchObject({ code })
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 })

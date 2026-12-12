@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import {
-  calendarDate, decimalText, draftLineSchema, entityId, int64Schema,
-  mobileBootstrapSchema, unsupportedFields,
+  calendarDate, decimalText, draftLineSchema, draftSaveSchema, entityId, int64Schema,
+  mobileBootstrapSchema, saveAckSchema, unsupportedFields,
 } from './contracts'
-import type { MobileBootstrapV1, OrderSummary, Search } from './contracts'
+import type { MobileBootstrapV1, OrderLineView, OrderSummary, Search } from './contracts'
 import { GatewayError } from './errors'
 import type { ErrorCode } from './errors'
 import type { MobileGateway } from './gateway'
@@ -24,9 +24,13 @@ const wireErrors = new Map<string, ErrorCode>([
   ['AccessDenied', 'AccessRevoked'],
   ['WarehouseScopeDenied', 'WarehouseScopeDenied'],
   ['DocumentUnavailable', 'NotFound'],
+  ['SalesOrderNotFound', 'NotFound'],
+  ['SalesOrderRevisionConflict', 'SalesOrderRevisionConflict'],
+  ['SalesOrderTransitionInvalid', 'SalesOrderRevisionConflict'],
   ['AuthenticationError', 'LoginRejected'],
   ['InactivatedAccount', 'LoginRejected'],
 ])
+const saveValidationCodes = new Set(['InvalidRequest', 'InvalidSalesOrder', 'InventoryBusy'])
 
 const state = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
 const orderDate = z.union([calendarDate, z.iso.datetime({ local: true, offset: true })])
@@ -65,13 +69,15 @@ function csrfToken() {
   return token
 }
 
-async function json(path: string, signal?: AbortSignal, expectedAccount?: string, body?: object) {
+async function json(path: string, signal?: AbortSignal, expectedAccount?: string, body?: object, write = false) {
   const headers = new Headers({ Accept: 'application/json' })
   if (expectedAccount) headers.set('X-MyWHMS-Account', expectedAccount)
   if (body) {
     headers.set('Content-Type', 'application/json')
     headers.set('X-CSRF-TOKEN', csrfToken())
   }
+  const invalidResponse = write ? 'OutcomeUnknown' : 'ContractMismatch'
+  const unavailable = write ? 'OutcomeUnknown' : 'ReadUnavailable'
   let response: Response
   try {
     response = await fetch(path, {
@@ -80,30 +86,36 @@ async function json(path: string, signal?: AbortSignal, expectedAccount?: string
       body: body && JSON.stringify(body),
     })
   } catch (error) {
-    if (signal?.aborted) throw error
-    throw new GatewayError('ReadUnavailable')
+    if (!write && signal?.aborted) throw error
+    throw new GatewayError(unavailable)
   }
 
   const login = path === '/Account/Login'
-  if (response.status === 429) throw new GatewayError('RateLimited')
-  if (response.status >= 500) throw new GatewayError('ReadUnavailable')
+  if (response.status === 429) throw new GatewayError(write ? 'OutcomeUnknown' : 'RateLimited')
+  if (response.status >= 500) throw new GatewayError(unavailable)
   const contentType = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
   if (contentType !== 'application/json') {
-    throw new GatewayError(login && response.status === 400 ? 'AntiforgeryRejected' : 'ContractMismatch')
+    throw new GatewayError(login && response.status === 400 ? 'AntiforgeryRejected' : invalidResponse)
   }
   let payload: unknown
   try {
     payload = await response.json()
   } catch (error) {
-    if (signal?.aborted) throw error
-    throw new GatewayError('ContractMismatch')
+    if (!write && signal?.aborted) throw error
+    throw new GatewayError(invalidResponse)
   }
-  const { Error: serviceError } = decode(errorEnvelope, payload)
+  const envelope = errorEnvelope.safeParse(payload)
+  if (!envelope.success) throw new GatewayError(invalidResponse)
+  const { Error: serviceError } = envelope.data
   if (response.status === 401 && response.headers.get('X-MyWHMS-Session-Error') === 'AccountInactive') {
     throw new GatewayError('AccountInactive')
   }
-  if (serviceError) throw new GatewayError(wireErrors.get(serviceError.Code) ?? (login ? 'LoginRejected' : 'ValidationError'))
-  if (!response.ok) throw new GatewayError('ContractMismatch')
+  if (serviceError) {
+    const code = serviceError.Code
+    throw new GatewayError(wireErrors.get(code) ?? (login ? 'LoginRejected'
+      : !write || saveValidationCodes.has(code) ? 'ValidationError' : 'OutcomeUnknown'))
+  }
+  if (!response.ok) throw new GatewayError(invalidResponse)
   return payload
 }
 
@@ -130,6 +142,25 @@ function checkWarehouse(order: OrderSummary, context?: MobileBootstrapV1) {
   if (!context?.Warehouses.some(item => item.Id === order.WarehouseId)) {
     throw new GatewayError('WarehouseScopeDenied')
   }
+}
+
+async function addProductFacts(lines: OrderLineView[], context?: MobileBootstrapV1, signal?: AbortSignal) {
+  const ids = [...new Set(lines.map(line => line.ProductId))]
+  const products = new Map<number, NonNullable<OrderLineView['productFacts']>>()
+  const query = { text: '', skip: 0, take: 50 }
+  const schema = z.object({ Id: entityId, Physical: z.boolean(), BaseUnitMeasureId: entityId.nullish() })
+  for (let start = 0; start < ids.length; start += query.take) {
+    const selected = ids.slice(start, start + query.take)
+    const result = page(schema, await boundPost('/Services/MasterData/Product/List', {
+      ...lookupRequest(query, ['Id', 'Physical', 'BaseUnitMeasureId']),
+      Criteria: [['Id'], 'in', [selected]],
+    }, context, signal), query)
+    for (const { Id, Physical, BaseUnitMeasureId } of result.items) {
+      if (!selected.includes(Id)) throw new GatewayError('ContractMismatch')
+      if (BaseUnitMeasureId) products.set(Id, { Physical, BaseUnitMeasureId })
+    }
+  }
+  return lines.map(line => ({ ...line, productFacts: products.get(line.ProductId) ?? null }))
 }
 
 export const liveGateway: MobileGateway = {
@@ -161,7 +192,11 @@ export const liveGateway: MobileGateway = {
     if (Entity.Id !== id) throw new GatewayError('ContractMismatch')
     checkWarehouse(Entity, context)
     const { TaxId, Subtotal, TaxAmount, Total, ...summary } = Entity
-    const lines = Lines.map(line => ({ ...line, productFacts: null }))
+    let lines: OrderLineView[] = Lines.map(line => ({ ...line, productFacts: null }))
+    if (summary.State === 1 && TaxId === null && context?.Capabilities.CanUpdateSalesDraft &&
+        context.Permissions.includes('MasterData:Read')) {
+      lines = await addProductFacts(lines, context, signal)
+    }
     return {
       summary, lines, taxId: TaxId, totals: { Subtotal, TaxAmount, Total }, hasOpenDeliveries: HasOpenDeliveries,
       unsupported: unsupportedFields(summary, lines, TaxId),
@@ -178,7 +213,18 @@ export const liveGateway: MobileGateway = {
     }, context, signal), query)
     return { ...result, items: result.items.map(item => ({ ...item, Physical: true })) }
   },
-  async saveDraft() {
-    throw new GatewayError('WriteDisabled')
+  async saveDraft(input, context) {
+    if (!context) throw new GatewayError('NotLoggedIn')
+    const parsed = draftSaveSchema.safeParse(input)
+    if (!parsed.success) throw new GatewayError('ValidationError')
+    const body = parsed.data
+    const payload = await json(salesPath + (body.Id ? '/Update' : '/Create'),
+      AbortSignal.timeout(30_000), context.UserId, body, true)
+    const ack = saveAckSchema.safeParse(payload)
+    const revision = body.Revision ? BigInt(body.Revision) + 1n : 1n
+    if (!ack.success || (body.Id && body.Id !== ack.data.Id) || BigInt(ack.data.Revision) !== revision) {
+      throw new GatewayError('OutcomeUnknown')
+    }
+    return ack.data
   },
 }

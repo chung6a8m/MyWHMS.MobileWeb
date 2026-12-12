@@ -6,7 +6,9 @@ import { StatusChip } from './SalesOrderList'
 
 export function SalesOrderView({ order }: { order: OrderDetails }) {
   const t = useMessages()
-  const { summary, lines, taxId, totals } = order
+  const { summary, lines, unsupported, totals } = order
+  const restrictions = { tax: t.taxUnsupported, unit: t.unitUnsupported, state: t.stateUnsupported,
+    product: t.productUnsupported, metadata: t.metadataUnsupported }
   return (
     <section aria-labelledby="order-heading">
       <Link className="back-link" to="/sales/orders"><span aria-hidden="true">‹</span> {t.back}</Link>
@@ -15,7 +17,8 @@ export function SalesOrderView({ order }: { order: OrderDetails }) {
         <StatusChip state={summary.State} />
       </div>
       <div className="read-only" role="status">
-        <strong>{t.readOnly}</strong>{taxId !== null && <span>{t.taxUnsupported}</span>}
+        <strong>{t.readOnly}</strong>
+        {unsupported.map(reason => <span key={reason}>{restrictions[reason]}</span>)}
       </div>
       <div className="draft-form">
         <section className="surface">

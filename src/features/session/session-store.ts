@@ -33,7 +33,8 @@ export function createSessionStore(gateway: MobileGateway, discardCache: () => v
     generation: 0, context: null, status: 'checking', blockedReason: null, hasBoundAccount: false,
   }
   let previousAccount: string | undefined
-  let request: { controller: AbortController; promise: Promise<void>; signingIn: boolean } | undefined
+  let request: { controller: AbortController; promise: Promise<void>; signingIn: boolean; preflight: boolean } | undefined
+  let verifiedAt = 0
   const listeners = new Set<() => void>()
 
   function publish(next: SessionSnapshot) {
@@ -59,13 +60,16 @@ export function createSessionStore(gateway: MobileGateway, discardCache: () => v
     isolate('blocked', reason)
   }
 
-  function check({ reauthenticate = false, allowAccountChange = false, supersede = false } = {}, login?: LoginCredentials) {
-    if (request && (request.signingIn || (!allowAccountChange && !supersede))) return request.promise
+  function check({ reauthenticate = false, allowAccountChange = false, supersede = false, preflight = false } = {}, login?: LoginCredentials) {
+    if (request && (request.signingIn || (!allowAccountChange && !supersede && (!request.preflight || preflight)))) {
+      return request.promise
+    }
     cancel()
     const controller = new AbortController()
     const { signal } = controller
     const expectedAccount = allowAccountChange ? undefined : previousAccount
-    const generation = current.generation + 1
+    const before = current
+    const generation = before.generation + 1
     const beforeLogin = current.blockedReason
     const promise = Promise.resolve().then(async () => {
       if (signal.aborted) return
@@ -98,10 +102,15 @@ export function createSessionStore(gateway: MobileGateway, discardCache: () => v
         if (expectedAccount && context.UserId !== expectedAccount) throw new GatewayError('AccountChanged')
         previousAccount = context.UserId
         if (!context.Capabilities.CanReadSalesDrafts) throw new GatewayError('AccessRevoked')
-        publish({ context, generation, status: 'ready', blockedReason: null, hasBoundAccount: true })
+        verifiedAt = Date.now()
+        const sameContext = preflight && before.context && authorizationKey(before.context) === authorizationKey(context)
+        if (preflight && !sameContext) isolate('checking')
+        publish({ context, generation: sameContext ? before.generation : generation,
+          status: 'ready', blockedReason: null, hasBoundAccount: true })
       } catch (error) {
         if (signal.aborted) return
         const blockedReason = reasonFor(error)
+        if (preflight) discardCache()
         publish({
           context: null, generation, status: blockedReason ? 'blocked' : 'unavailable', blockedReason,
           hasBoundAccount: Boolean(previousAccount),
@@ -110,8 +119,8 @@ export function createSessionStore(gateway: MobileGateway, discardCache: () => v
     }).finally(() => {
       if (request?.controller === controller) request = undefined
     })
-    request = { controller, promise, signingIn: Boolean(login) }
-    isolate(reauthenticate || login ? 'reauthenticating' : 'checking')
+    request = { controller, promise, signingIn: Boolean(login), preflight }
+    if (!preflight) isolate(reauthenticate || login ? 'reauthenticating' : 'checking')
     return promise
   }
 
@@ -126,7 +135,10 @@ export function createSessionStore(gateway: MobileGateway, discardCache: () => v
     refresh: (options?: { reauthenticate?: boolean; allowAccountChange?: boolean; supersede?: boolean }) => check(options),
     reauthenticate: (credentials: LoginCredentials) => check({}, credentials),
     suspend() {
-      if (current.status === 'ready') isolate('checking')
+      if (current.status === 'ready') {
+        cancel()
+        isolate('checking')
+      }
     },
     cancel,
     onReadFailure(error: unknown) {
@@ -134,18 +146,43 @@ export function createSessionStore(gateway: MobileGateway, discardCache: () => v
       const reason = reasonFor(error)
       if (reason) block(reason)
     },
-    ensureCanSave(input: DraftSaveInput) {
-      if (gateway.mode === 'live') throw new GatewayError('WriteDisabled')
-      const { context, blockedReason } = current
-      if (!context) throw new GatewayError(blockedReason ?? 'BackendContractUnavailable')
-      if (!context.Capabilities[input.Id ? 'CanUpdateSalesDraft' : 'CanCreateSalesDraft']) {
+    async preflightSave() {
+      if (gateway.mode !== 'live') return
+      if (request) return request.promise
+      if (current.status !== 'ready') return
+      const expires = current.context?.ExpiresUtc
+      if (Date.now() - verifiedAt >= 60_000 || (expires && Date.parse(expires) <= Date.now())) {
+        return check({ preflight: true })
+      }
+    },
+    ensureCanSave(input: DraftSaveInput, userId: string, generation: number) {
+      const { context, blockedReason, status } = current
+      if (!context || status !== 'ready') throw new GatewayError(blockedReason ?? 'BackendContractUnavailable')
+      if (context.UserId !== userId || current.generation !== generation || request) throw new GatewayError('AccountChanged')
+      if (gateway.mode === 'live' && context.ExpiresUtc && Date.parse(context.ExpiresUtc) <= Date.now()) {
+        block('NotLoggedIn')
+        throw new GatewayError('NotLoggedIn')
+      }
+      if (!context.Capabilities[input.Id ? 'CanUpdateSalesDraft' : 'CanCreateSalesDraft'] ||
+          (gateway.mode === 'live' && !context.Permissions.includes('MasterData:Read'))) {
         throw new GatewayError('AccessRevoked')
       }
       if (!context.Warehouses.some(warehouse => warehouse.Id === input.WarehouseId)) {
         throw new GatewayError('WarehouseScopeDenied')
       }
+      return context
     },
   }
+}
+
+function authorizationKey(context: MobileBootstrapV1) {
+  return JSON.stringify({
+    ...context,
+    IssuedUtc: null,
+    ExpiresUtc: null,
+    Permissions: [...context.Permissions].sort(),
+    Warehouses: [...context.Warehouses].sort((a, b) => a.Id - b.Id),
+  })
 }
 
 export type SessionStore = ReturnType<typeof createSessionStore>

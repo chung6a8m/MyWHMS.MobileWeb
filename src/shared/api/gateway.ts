@@ -13,5 +13,5 @@ export interface MobileGateway {
   retrieveOrder(id: string, signal?: AbortSignal, context?: MobileBootstrapV1): Promise<OrderDetails>
   searchCustomers(query: Search, signal?: AbortSignal, context?: MobileBootstrapV1): Promise<Page<CustomerOption>>
   searchProducts(query: Search, signal?: AbortSignal, context?: MobileBootstrapV1): Promise<Page<ProductOption>>
-  saveDraft(input: DraftSaveInput): Promise<SaveAck>
+  saveDraft(input: DraftSaveInput, context?: MobileBootstrapV1): Promise<SaveAck>
 }

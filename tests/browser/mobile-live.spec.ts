@@ -78,9 +78,9 @@ test('live mode clears account data on account change and ignores an obsolete Sa
     expect(firstNewAccountRead).toBeGreaterThanOrEqual(2)
     expect(serviceAccounts.slice(0, firstNewAccountRead)).not.toContain(undefined)
     expect(new Set(serviceAccounts.slice(firstNewAccountRead))).toEqual(new Set(['2']))
-    await page.getByRole('link', { name: 'Tra cứu cho đơn mới' }).click()
-    await expect(page.getByRole('heading', { name: 'Tra cứu cho đơn mới' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Lưu nháp' })).toHaveCount(0)
+    await page.getByRole('link', { name: 'Tạo đơn nháp' }).click()
+    await expect(page.getByRole('heading', { name: 'Tạo đơn nháp' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Lưu nháp' })).toBeVisible()
     expect(writes).toEqual([])
   } finally {
     releaseRead()
