@@ -28,6 +28,7 @@ export function DraftStorageGate({ draftId, warehouseId, allowed, children }: {
   const userId = context?.UserId ?? ''
   const status = useDraftStorageStatus(userId, draftId)
   const completion = useSyncExternalStore(memory.subscribe, () => memory.pendingCompletion(userId, draftId))
+  const keepInput = useSyncExternalStore(memory.subscribe, () => memory.hasLocalOnlyInput(userId, draftId))
 
   useEffect(() => {
     const verified = session.getSnapshot().context
@@ -46,12 +47,16 @@ export function DraftStorageGate({ draftId, warehouseId, allowed, children }: {
     <Link className="back-link" to="/sales/orders">{t.back}</Link>
     <p role="alert">{t.scope}</p>
   </section>
-  if (eligible && completion) return <DraftCompletionNotice userId={userId} draftId={draftId} completion={completion} />
-  return children
+  const showCompletion = eligible && completion
+  return <>
+    {showCompletion && <DraftCompletionNotice userId={userId} draftId={draftId}
+      completion={showCompletion} keepInput={keepInput} />}
+    {(!showCompletion || keepInput) && children}
+  </>
 }
 
-function DraftCompletionNotice({ userId, draftId, completion }: {
-  userId: string; draftId: string; completion: PendingCompletion
+function DraftCompletionNotice({ userId, draftId, completion, keepInput }: {
+  userId: string; draftId: string; completion: PendingCompletion; keepInput: boolean
 }) {
   const { memory, session } = useMobile()
   const { generation } = useSession()
@@ -69,7 +74,8 @@ function DraftCompletionNotice({ userId, draftId, completion }: {
     setWorking(true)
     try {
       if (ack) void queryClient.invalidateQueries({ queryKey: ['mobile'] })
-      if (await memory.retryCompletion(userId, draftId) && session.isCurrentGeneration(generation) && ack && draftId === 'new') {
+      const completed = await memory.retryCompletion(userId, draftId)
+      if (completed && !keepInput && session.isCurrentGeneration(generation) && ack && draftId === 'new') {
         await navigate({ to: '/sales/orders/$orderId', params: { orderId: ack.Id }, replace: true })
       }
     } finally {
@@ -78,7 +84,7 @@ function DraftCompletionNotice({ userId, draftId, completion }: {
   }
 
   return <section className="state-card">
-    <Link className="back-link" to="/sales/orders">{t.back}</Link>
+    {!keepInput && <Link className="back-link" to="/sales/orders">{t.back}</Link>}
     <p role="alert">{ack ? t.draftAckCleanup : t.draftRejectedCleanup}</p>
     {receiptInTab && <p>{t.draftReceiptInTab}</p>}
     {ack && draftId === 'new' && <Link to="/sales/orders/$orderId" params={{ orderId: ack.Id }}>{t.openSavedDraft}</Link>}

@@ -274,9 +274,53 @@ try {
   await expect(page.getByLabel('Ngày đơn')).toHaveValue('2026-12-15')
   await expect(exact(page, stored)).toBeVisible()
   assert.deepEqual(writes, ['Create', 'Update', 'Update'])
-  assert.deepEqual(pageErrors, [])
   record('F07-03', { cachedOrderReopened: true, retrieve503Injected: true, restoreBlocked: true,
     restoredAfterRealRetrieve: true, replayedUpdates: 0 })
+
+  const sending = await context.newPage()
+  await sending.goto(detail(ack.Id))
+  await expect(sending.getByLabel('Ngày đơn')).toHaveValue('2026-12-15')
+  await page.evaluate(() => {
+    const put = globalThis.IDBObjectStore.prototype.put
+    globalThis.IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'drafts' && value.snapshot?.form.orderDate === '2026-12-16') {
+        throw new globalThis.DOMException('fixture', 'QuotaExceededError')
+      }
+      return put.call(this, value, key)
+    }
+  })
+  await page.getByLabel('Ngày đơn').fill('2026-12-16')
+  await expect(page.getByRole('alert')).toContainText('Không thể kiểm tra hoặc giữ bản nhập')
+  await sending.evaluate(() => {
+    const put = globalThis.IDBObjectStore.prototype.put
+    globalThis.IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'drafts' && !value.snapshot && !value.unconfirmed) {
+        throw new globalThis.DOMException('fixture', 'QuotaExceededError')
+      }
+      return put.call(this, value, key)
+    }
+  })
+  await save(sending).click()
+  await expect(exact(sending, 'Máy chủ đã lưu đơn nháp. Chưa thể dọn bản nhập trên thiết bị.')).toBeVisible()
+
+  const refreshed = page.waitForResponse('**/Services/Mobile/V1/Bootstrap')
+  await page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event('online')))
+  await refreshed
+  await expect(cleanupWarning).toBeVisible()
+  await expect(page.getByLabel('Ngày đơn')).toHaveValue('2026-12-16')
+  await expect(save(page)).toBeDisabled()
+  await page.getByRole('button', { name: 'Thử hoàn tất trên thiết bị' }).click()
+  await expect(cleanupWarning).toHaveCount(0)
+  await expect(page.getByLabel('Ngày đơn')).toHaveValue('2026-12-16')
+  await expect(save(page)).toBeDisabled()
+  await sending.reload()
+  await expect(sending.getByLabel('Ngày đơn')).toHaveValue('2026-12-15')
+  await expect(save(sending)).toBeEnabled()
+  assert.equal((await user('Retrieve', { Id: ack.Id })).Entity.Revision, '5')
+  assert.deepEqual(writes, ['Create', 'Update', 'Update', 'Update'])
+  assert.deepEqual(pageErrors, [])
+  record('F07-04', { revision: '5', serverDate: '2026-12-15', retainedTabDate: '2026-12-16', twoTabs: true,
+    realAck: true, localWriteAndCleanupErrorsInjected: true, saveStillLockedInRetainedTab: true, replayedUpdates: 0 })
   writeFileSync(process.env.MW01B_RESULT, JSON.stringify(evidence, null, 2) + '\n')
 } finally {
   input.close()

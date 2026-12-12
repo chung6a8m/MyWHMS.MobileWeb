@@ -350,7 +350,7 @@ function DraftFormBody({ initial, canEdit, readFailed, actionLocked, userId, dra
   }
   if (panelVisible && panel?.kind === 'compare' && initial) {
     const sentRevision = unknown && memory.durable ? memory.unconfirmedRevision(userId, draftId) : undefined
-    panelBody = <CompareOrder id={initial.summary.Id} onReplace={conflict || (unknown && memory.durable)
+    panelBody = <CompareOrder id={initial.summary.Id} onReplace={!storageUnsafe && (conflict || (unknown && memory.durable))
       ? order => void discardInput(order, true) : undefined} afterRevision={sentRevision} />
   }
   if (panelVisible && line) {

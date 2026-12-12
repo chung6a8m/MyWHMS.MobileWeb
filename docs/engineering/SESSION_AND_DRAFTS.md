@@ -82,6 +82,8 @@ Mỗi lần gửi mới mang định danh cục bộ riêng trong dấu IndexedD
 
 Nếu ghi snapshot thất bại, refresh phiên cùng tài khoản giữ phần nhập mới hơn trong RAM sau khi xác minh lại quyền và kho. Người dùng có thể thử ghi cục bộ với dấu phiên bản gốc. Khi tab khác đã ghi phiên bản mới, thao tác lưu tiếp tục khóa để bảo toàn bản đang giữ ở hai tab. Khi quay lại route của đơn đã có, lần mở mới phải nhận được Retrieve thành công trước khi đọc bản nhập vào editor, kể cả khi query cache còn dữ liệu từ lần mở trước.
 
+Nếu một tab giữ phần nhập chưa ghi được và phát hiện ACK của tab khác, màn hình cho xem phần nhập đang giữ và cho thử hoàn tất ACK riêng. Hoàn tất chỉ dọn dấu lần gửi khớp trong IndexedDB. Tab giữ RAM vẫn ở màn hình hiện tại với Save bị khóa và dấu phiên bản gốc được giữ để tránh ghi đè.
+
 [ux]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/docs/engineering/WHMS-UX-01-SESSION.md
 [startup]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Initialization/Startup.cs
 [filter]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Common/Authentication/SessionRequestFilter.cs

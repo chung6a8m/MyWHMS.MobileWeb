@@ -398,3 +398,58 @@ test('F07-03 a cached order cannot unlock restore on a new visit when Retrieve f
   await expect(page.getByText(stored)).toBeVisible()
   expect(writes).toEqual([])
 })
+
+for (const action of ['Create', 'Update'] as const) {
+  test(`F07-04 finishing another tab's ${action} receipt preserves this tab's unpersisted input`, async ({ context, page }) => {
+    const { writes } = await fixture(context)
+    const route = action === 'Create' ? newOrder : existingOrder
+    const localDate = '2031-06-17'
+    const sending = await context.newPage()
+    await sending.goto(route)
+    if (action === 'Create') await fillNewDraft(sending)
+    else await verifyLocalDate(sending)
+
+    await page.goto(route)
+    await expect(date(page)).toHaveValue(editedDate)
+    await page.evaluate(localDate => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (value, key) {
+        if (this.name === 'drafts' && value.snapshot?.form.orderDate === localDate) {
+          throw new DOMException('fixture', 'QuotaExceededError')
+        }
+        return put.call(this, value, key)
+      }
+    }, localDate)
+    await date(page).fill(localDate)
+    await expect(page.getByRole('alert')).toContainText('Không thể kiểm tra hoặc giữ bản nhập')
+    await sending.evaluate(() => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (value, key) {
+        if (this.name === 'drafts' && !value.snapshot && !value.unconfirmed) throw new DOMException('fixture', 'QuotaExceededError')
+        return put.call(this, value, key)
+      }
+    })
+    await save(sending).click()
+    const cleanup = (target: Page) => target.getByText('Máy chủ đã lưu đơn nháp. Chưa thể dọn bản nhập trên thiết bị.')
+    await expect(cleanup(sending)).toBeVisible()
+
+    const bootstrap = page.waitForResponse('**/Services/Mobile/V1/Bootstrap')
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await bootstrap
+    await expect(cleanup(page)).toBeVisible()
+    await expect(date(page)).toHaveValue(localDate)
+    await expect(save(page)).toBeDisabled()
+    await page.getByRole('button', { name: 'Thử hoàn tất trên thiết bị' }).click()
+    await expect(cleanup(page)).toHaveCount(0)
+    await expect(page).toHaveURL(route)
+    await expect(date(page)).toHaveValue(localDate)
+    await expect(save(page)).toBeDisabled()
+
+    await sending.reload()
+    await expect(save(sending)).toBeEnabled()
+    await expect(date(sending)).not.toHaveValue(localDate)
+    if (action === 'Create') await expect(editLine(sending)).toHaveCount(0)
+    await expect(sending.getByText(stored)).toHaveCount(0)
+    expect(writes.map(item => item.action)).toEqual([action])
+  })
+}
