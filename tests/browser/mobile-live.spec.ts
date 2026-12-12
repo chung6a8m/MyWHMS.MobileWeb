@@ -86,3 +86,83 @@ test('live mode clears account data on account change and ignores an obsolete Sa
     releaseRead()
   }
 })
+
+test('renders one consistent revision after revalidating a cached live order', async ({ page }) => {
+  const id = '9007199254740993'
+  const firstOrder = {
+    Id: id, Revision: '9007199254740995', Number: 'SO-42', State: 1,
+    WarehouseId: 1, WarehouseName: 'Kho trước', CustomerId: 1, CustomerName: 'Khách trước',
+    OrderDate: '2026-12-10T00:00:00',
+  }
+  const firstLine = {
+    LineId: '1', ProductId: 1, ProductName: 'Hàng trước', UnitMeasureId: 1, UnitName: 'Cái',
+    Quantity: '0.125000', UnitPrice: '9999999999999.999999',
+  }
+  const nextOrder = {
+    ...firstOrder, Revision: '9007199254740996', State: 2,
+    WarehouseId: 2, WarehouseName: 'Kho hiện tại', CustomerId: 2, CustomerName: 'Khách hiện tại',
+    OrderDate: '2026-12-11T00:00:00', TaxId: 4, Total: '864.197523',
+  }
+  const nextLine = {
+    ...firstLine, ProductId: 2, ProductName: 'Hàng hiện tại', UnitMeasureId: 2, UnitName: 'Hộp',
+    Quantity: '7.000001', UnitPrice: '123.456771',
+  }
+  let revalidate = false
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/Services/Mobile/V1/Bootstrap', route => route.fulfill({
+    headers: { 'Set-Cookie': 'CSRF-TOKEN=fixture-current; Path=/' },
+    json: {
+      SchemaVersion: 1, ApiContractVersion: 'mobile-v1', UserId: '1',
+      Username: 'fixture', DisplayName: 'Fixture', Permissions: ['Warehouse:View'],
+      Capabilities: { CanReadSalesDrafts: true, CanCreateSalesDraft: false, CanUpdateSalesDraft: true },
+      Warehouses: [{ Id: 1, Name: firstOrder.WarehouseName }, { Id: 2, Name: nextOrder.WarehouseName }],
+      IssuedUtc: null, ExpiresUtc: null,
+    },
+  }))
+  await page.route('**/Services/Sales/SalesOrder/List', route => route.fulfill({
+    json: { Entities: [firstOrder], TotalCount: 1 },
+  }))
+  await page.route('**/Services/Sales/SalesOrder/Retrieve', async route => {
+    expect(route.request().postDataJSON()).toEqual({ Id: id })
+    if (revalidate) await held
+    await route.fulfill({
+      json: {
+        Entity: revalidate ? nextOrder : firstOrder, Lines: [revalidate ? nextLine : firstLine],
+        HasOpenDeliveries: false,
+      },
+    }).catch(error => {
+      if (!route.request().failure()) throw error
+    })
+  })
+
+  try {
+    const start = Date.parse('2026-12-12T08:00:00Z')
+    await page.clock.setFixedTime(start)
+    await page.goto('/m/sales/orders/' + id)
+    await expect(page.getByText(firstLine.ProductName, { exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'Về danh sách đơn' }).click()
+    await expect(page.getByRole('heading', { name: 'Đơn bán hàng' })).toBeVisible()
+    await page.clock.setFixedTime(start + 30_000)
+    revalidate = true
+    const refresh = page.waitForRequest(req => req.url().endsWith('/SalesOrder/Retrieve'))
+    await page.getByRole('link', { name: /SO-42/ }).click()
+    await refresh
+    await expect(page.getByText(firstLine.ProductName, { exact: true })).toBeVisible()
+    await expect(page.getByText('Chưa chốt', { exact: true })).toBeVisible()
+    release()
+    await expect(page.getByText(nextOrder.Total, { exact: true })).toBeVisible()
+    await expect(page.getByText('Đã xác nhận', { exact: true })).toBeVisible()
+    for (const value of [nextOrder.WarehouseName, nextOrder.CustomerName, '2026-12-11',
+      nextLine.ProductName, nextLine.UnitName, nextLine.Quantity, nextLine.UnitPrice]) {
+      await expect(page.getByText(value, { exact: true })).toBeVisible()
+    }
+    for (const value of [firstOrder.WarehouseName, firstOrder.CustomerName,
+      firstLine.ProductName, firstLine.UnitName, firstLine.Quantity, firstLine.UnitPrice, 'Chưa chốt']) {
+      await expect(page.getByText(value, { exact: true })).toHaveCount(0)
+    }
+    await expect(page.getByRole('button', { name: 'Lưu nháp' })).toHaveCount(0)
+  } finally {
+    release()
+  }
+})

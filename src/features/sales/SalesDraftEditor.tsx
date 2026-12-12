@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { useMobile, useQueryScope, useSession } from '../../app/gateway-context'
 import { calendarDate } from '../../shared/api/contracts'
-import type { OrderDetails, OrderLineView, ProductOption, SaveAck } from '../../shared/api/contracts'
+import type { OrderDetails, ProductOption, SaveAck } from '../../shared/api/contracts'
 import { nextLineId } from '../../shared/api/decimal-input'
 import { useMessages } from '../../shared/i18n/messages'
 import { Panel } from '../../shared/ui/Panel'
@@ -16,24 +16,13 @@ import { ProductPicker } from '../lookups/ProductPicker'
 import { blankDraft, canStartDraft, createPayload } from './draft-form'
 import type { DraftForm } from './draft-form'
 import type { DraftSnapshot, DraftSubmission } from './draft-state'
+import { LineFacts } from './LineFacts'
 import { SalesLineEditor } from './SalesLineEditor'
 import { StatusChip } from './SalesOrderList'
 import { useOrder } from './use-order'
 import { useSaveDraft } from './use-save-draft'
 
 type DraftPanel = { kind: 'warehouse' | 'customer' | 'product' | 'compare' } | { kind: 'line'; lineId: string }
-
-function LineFacts({ line }: { line: OrderLineView }) {
-  const t = useMessages()
-  return <>
-    <strong>{line.ProductName}</strong>
-    <small>{line.UnitName}</small>
-    <dl className="line-values">
-      <div><dt>{t.quantity}</dt><dd>{line.Quantity}</dd></div>
-      <div><dt>{t.price}</dt><dd>{line.UnitPrice}</dd></div>
-    </dl>
-  </>
-}
 
 function CompareOrder({ id }: { id: string }) {
   const result = useOrder(id, { compare: true })
@@ -298,8 +287,7 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
   return (
     <>
       {!canEdit && <div className="read-only" role="status"><strong>{t.readOnly}</strong>
-        {initial?.unsupported.filter(reason => !live || reason === 'tax')
-          .map(reason => <span key={reason}>{restrictions[reason]}</span>)}
+        {initial?.unsupported.map(reason => <span key={reason}>{restrictions[reason]}</span>)}
       </div>}
       {live && !initial && canEdit && <p className="read-only">{t.previewDraftHelp}</p>}
       <form className="draft-form" onSubmit={event => { event.preventDefault(); void submit() }}

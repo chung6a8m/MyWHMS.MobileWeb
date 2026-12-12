@@ -124,6 +124,8 @@ fieldset { padding: 0; margin: 0; min-inline-size: 0; border: 0; }
 .header-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }
 .field { display: grid; gap: 5px; min-width: 0; }
 .field label, .field > span { font-weight: 650; font-size: .87rem; }
+.order-facts dt { font-weight: 650; font-size: .87rem; }
+.order-facts dd { margin: 0; overflow-wrap: anywhere; }
 .field .adm-input {
   min-height: 44px;
   border: 1px solid #cfdcd4;
