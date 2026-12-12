@@ -9,7 +9,7 @@ Trên browser mobile, tài khoản thử có quyền phù hợp mở `/m/`, đă
 | Increment | Đầu ra xem được | Phụ thuộc | Gate trọng tâm |
 |---|---|---|---|
 | **MW-00** | Tài liệu kiến trúc, API/session, laptop, roadmap, acceptance và hướng dẫn agent được commit | Hai Owner decisions | Kiểm tra tài liệu; không runtime PASS |
-| **MW-01A** | UI mẫu độc lập: list/new/detail, popup lookup, editor; fixture rõ nhãn; toolchain/lockfile/CI tối thiểu | MW-00 | MW-G01, phần UI của G06/G08/G10 |
+| **MW-01A** | UI mẫu độc lập: list/new/detail, popup lookup, editor; fixture rõ nhãn; toolchain/lockfile/CI tối thiểu | MW-00 | MW-G01, phần mô phỏng của G04/G06/G07/G08 |
 | **MW-BE-01** | Backend companion: bootstrap JSON versioned, lookup/projection và permission mapping đã xác định; tài liệu backend đồng bộ | MW-00; PR riêng trong MyWHMS | MW-G03/G04/G05, regression backend liên quan |
 | **MW-01B** | Client đăng nhập, bootstrap và tra cứu dữ liệu thật qua cùng origin; Caddy dev profile | MW-01A + MW-BE-01 | MW-G02/G03/G04/G05, account cache |
 | **MW-01C** | Create/Update/Retrieve Draft thật; revision conflicts, unknown save outcome, hết phiên và dữ liệu đang nhập | MW-01B | MW-G04/G05/G06/G07 |
@@ -18,6 +18,8 @@ Trên browser mobile, tài khoản thử có quyền phù hợp mở `/m/`, đă
 | **MW-03** | Khôi phục nháp bền/PWA hoặc tính năng field sales nếu có yêu cầu | Sau mẫu; cần contract dữ liệu offline | Storage/account lifecycle, migration, synchronization tương ứng |
 
 MW-02/03 là hướng phát triển, chưa phải danh sách chức năng đã phê duyệt. Không tự mở thêm nghiệp vụ để hoàn thành mẫu Draft.
+
+MW-G10 theo dõi bằng chứng của từng increment. Phạm vi rà soát MW-00 được ghi trong [hồ sơ MW-00](../acceptance/MW-00.md).
 
 ## MW-01A — foundation và UI mô phỏng
 

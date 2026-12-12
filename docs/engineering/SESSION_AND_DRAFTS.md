@@ -12,7 +12,7 @@ Backend dùng cookie `.AspNetAuth`, ticket 30 phút, sliding expiration; trạng
 
 Khi mở app chưa có editor, gọi bootstrap v1; anonymous chuyển đến login hiện có với return URL nội bộ dưới `/m/`. Không đưa URL ngoài origin vào return URL. Sau login, bootstrap lại trước khi hiện dữ liệu. Khi phiên hết hạn trong lúc nhập, dùng form phục hồi trong SPA gọi `/Account/Login` để giữ editor; không điều hướng toàn trang làm mất dữ liệu mà không cảnh báo.
 
-Mỗi request bảo vệ gửi `X-MyWHMS-Account` bằng UserId đã được server xác nhận cho editor hiện tại. Header là ràng buộc nhất quán, không phải credential. CSRF request token đọc từ `CSRF-TOKEN`, gửi qua `X-CSRF-TOKEN` cho POST, kể cả List/Retrieve. Lấy token mới trước login/khôi phục bằng endpoint hiện có `SessionStatus?refreshToken=true`; sau login refresh cả authorization/scope. Không giữ token cũ cố định trong closure.
+Mỗi request bảo vệ gửi `X-MyWHMS-Account` bằng UserId đã được server xác nhận cho editor hiện tại. Header giúp server phát hiện yêu cầu gửi từ ngữ cảnh tài khoản cũ. Với mỗi POST, kể cả List/Retrieve, đọc token hiện hành từ cookie `CSRF-TOKEN` và gửi qua `X-CSRF-TOKEN`. Trước khi phục hồi phiên, gửi `GET /Account/SessionStatus?refreshToken=true` để lấy token cho login. Sau login, làm mới CSRF, authorization và warehouse scope, rồi đối chiếu `UserId` với chủ editor trước khi dùng ngữ cảnh mới. `SessionStatus` vẫn trả danh tính từ cookie hiện hành khi danh tính đó khác tài khoản trong header. Client phải khóa editor cũ ngay khi phát hiện lệch tài khoản. [SessionStatus][status].
 
 ## 2. State machine được yêu cầu
 
@@ -27,7 +27,9 @@ Mỗi request bảo vệ gửi `X-MyWHMS-Account` bằng UserId đã được se
 | `AccessRevoked` / `WarehouseScopeDenied` | Khóa phần dữ liệu bị thu hồi; refresh context không tự mở lại nếu quyền chưa trở lại. |
 | `OutcomeUnknown` | Lệnh đã có thể tới server nhưng chưa có ACK hợp lệ; ngăn gửi trùng và yêu cầu kiểm tra kết quả. |
 
-Đây là state của MobileWeb đề xuất, không phải tất cả đều là error code server. Filter hiện trả 401/`NotLoggedIn`, 409/`AccountChanged`, 400/`AntiforgeryRejected`; inactive account dùng `AccountInactive` ở header nhưng `Error.Code` vẫn có thể là `NotLoggedIn`. Lỗi quyền/nghiệp vụ phải đọc cả `Error.Code`, không phân loại chỉ bằng HTTP status.
+Đây là các state dự kiến của MobileWeb. Với API được bảo vệ, filter phiên trả 401/`NotLoggedIn`, 409/`AccountChanged` hoặc 400/`AntiforgeryRejected`. Trường hợp tài khoản bị vô hiệu hóa trả 401 với `AccountInactive` ở header và `NotLoggedIn` trong `Error.Code`. Client đọc cả status, header và `Error.Code` để phân loại lỗi. [SessionRequestFilter][filter].
+
+`POST /Account/Login` kiểm tra expected account ngay trong action, trước khi cấp cookie, và báo lệch qua `Error.Code = AccountChanged`. Login có thể trả 429 hoặc lỗi CSRF HTTP 400 với body ngoài JSON. Adapter cần kiểm tra status và content type trước khi đọc body, giữ editor bị khóa cho đến khi tài khoản gốc và quyền hiện hành được xác nhận lại. [Login action][login] · [Native session manager][manager].
 
 Trước mutation, refresh nếu snapshot cũ hơn 60 giây, ticket đã hết hạn hoặc có kiểm tra đang chạy. Khi tab được hiện lại, nhận thông báo đổi account, hoặc phục hồi từ bfcache, xác minh trước khi mở nội dung/ghi. Bootstrap passive không gia hạn phiên. Dùng generation counter để loại response hoàn tất sau khi account/context đã đổi; abort request cũ không chứng minh server chưa thực thi.
 
@@ -58,6 +60,7 @@ Không cache response người dùng bằng service worker trong MVP. Evidence b
 [startup]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Initialization/Startup.cs
 [filter]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Common/Authentication/SessionRequestFilter.cs
 [status]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Membership/Account/AccountPage.Session.cs
+[login]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Membership/Account/AccountPage.cs
 [manager]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Common/Authentication/SessionManager.ts
 [state]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Common/Authentication/SessionState.ts
 [sales]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/SalesEndpoints.cs
