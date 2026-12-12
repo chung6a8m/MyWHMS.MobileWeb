@@ -1,0 +1,140 @@
+{
+  "clientTestedSha": "fe62e5cf354cf166de5f8c5ea47499f6dcfcfdb1",
+  "backendTestedSha": "a4e97dcfbf9cece6e669bac209683628fe7c45a2",
+  "backendDllSha256": "b2c9b5c840043d8dcd33020501f9aa75a1eab29e41b6c0638a98eef8b7418825",
+  "backendPublishManifestSha256": "1b96a61cafd1b8310adf7b1bc9db624d69fb0d25b135fbd986b5f9fdb3fbc3fe",
+  "clientLockSha256": "b0d96fdf3a8187359a064981ff7895403bd58599b0f3d4dfc49875eff68eac44",
+  "timestampUtc": "2026-12-12T10:21:56.890Z",
+  "os": "win32 10.0.26300",
+  "node": "24.23.0",
+  "runtimeVersion": "10.0.16",
+  "sqlVersion": "15.0.4382.1",
+  "browser": "Chromium 160.0.8195.19",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "profile": "https://127.0.0.1:8443",
+  "caddy": "v2.11.2 h1:iOlpsSiSKqEW+SIXrcZsZ/NO74SzB/ycqqvAIEfIm64=",
+  "fixture": "MyWhmsMobileB_Trial, synthetic admin and separate warehouse grants for two regular users",
+  "browserIgnoresLocalCertificateErrors": true,
+  "cases": [
+    {
+      "id": "MW01C-CREATE",
+      "result": "PASS",
+      "expected": "Two precise lines, bound flat payload, one dispatch during double tap, authoritative Retrieve",
+      "observed": {
+        "Id": "9007199254741008",
+        "Revision": "1",
+        "State": 1,
+        "lineIds": [
+          "1",
+          "2"
+        ],
+        "quantity": "0.125000",
+        "unitPrice": "9999999999999.999999",
+        "doubleTapWrites": 1,
+        "editingLockedWhilePending": true,
+        "total": null
+      }
+    },
+    {
+      "id": "MW01C-UPDATE",
+      "result": "PASS",
+      "expected": "Update preserves the remaining LineId, increments Revision, and survives a deep-link reload",
+      "observed": {
+        "Id": "9007199254741008",
+        "Revision": "2",
+        "State": 1,
+        "lineId": "1",
+        "quantity": "2.125001",
+        "removedLineId": "2"
+      }
+    },
+    {
+      "id": "MW-SAVE-02",
+      "result": "PASS",
+      "expected": "A stale Update preserves local input and shows current data before explicit replacement",
+      "observed": {
+        "status": 400,
+        "revisionSent": "2",
+        "currentRevision": "3",
+        "staleInput": "3,500001",
+        "currentQuantity": "4.000000",
+        "automaticUpdate": false
+      }
+    },
+    {
+      "id": "MW01C-READ-ONLY",
+      "result": "PASS",
+      "expected": "Existing Drafts with tax or converted units are viewable with fields intact",
+      "observed": {
+        "taxDraftReadOnly": true,
+        "conversionDraftReadOnly": true,
+        "uiWrites": 0
+      }
+    },
+    {
+      "id": "MW01C-G05",
+      "result": "PASS",
+      "expected": "Server rejects write outside scope or without permission/CSRF; editor hides input after revocation",
+      "observed": {
+        "outsideWarehouse": 400,
+        "invalidCsrf": 400,
+        "revokedCreate": 400,
+        "scopeLocked": true
+      }
+    },
+    {
+      "id": "MW01C-VALIDATION",
+      "result": "PASS",
+      "expected": "A backend validation error preserves input and permits a new explicit Save",
+      "observed": {
+        "status": 400,
+        "code": "InvalidSalesOrder",
+        "inputRetained": true
+      }
+    },
+    {
+      "id": "MW-OFFLINE-01",
+      "result": "PASS",
+      "expected": "Known offline stops Save before POST and reconnect does not replay",
+      "observed": {
+        "writes": 0
+      }
+    },
+    {
+      "id": "MW-AUTH-01",
+      "result": "PASS",
+      "expected": "Save preflight checks expired backend ticket; only original account restores input",
+      "observed": {
+        "ticketClockAdvancedMinutes": 31,
+        "writes": 0,
+        "wrongAccountRejected": true,
+        "inputRestored": true
+      }
+    },
+    {
+      "id": "MW-SAVE-01",
+      "result": "PASS",
+      "expected": "Commit then drop Create ACK; Retrieve proves commit and reconnect does not replay",
+      "observed": {
+        "committedId": "9007199254741011",
+        "revision": "1",
+        "createAttempts": 1,
+        "saveLocked": true
+      }
+    },
+    {
+      "id": "MW-SAVE-03 / MW-AUTH-02",
+      "result": "PASS",
+      "expected": "A real Create ACK from the previous account cannot navigate or update the new editor",
+      "observed": {
+        "committedId": "9007199254741012",
+        "currentRoute": "/m/sales/orders/new",
+        "oldInputVisible": false,
+        "successToast": false
+      }
+    }
+  ]
+}

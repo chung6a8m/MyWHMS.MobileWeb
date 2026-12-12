@@ -5,6 +5,7 @@ export interface DraftSnapshot {
   form: DraftForm
   revision: string | undefined
   highestLineId: string | null
+  conflict?: boolean
 }
 
 export interface DraftSubmission {
@@ -23,10 +24,16 @@ export function createDraftMemory() {
     },
     write(userId: string, draftId: string, snapshot: DraftSnapshot) {
       const draftKey = key(userId, draftId)
-      if (!unconfirmed.has(draftKey)) entries.set(draftKey, structuredClone(snapshot))
+      if (!unconfirmed.has(draftKey)) {
+        entries.set(draftKey, structuredClone({ ...snapshot, conflict: entries.get(draftKey)?.conflict }))
+      }
     },
     discard(userId: string, draftId: string) {
       if (!unconfirmed.has(key(userId, draftId))) entries.delete(key(userId, draftId))
+    },
+    discardRecoveryInput(userId: string, draftId: string) {
+      // An explicit discard can remove the input while preserving the unknown-save lock.
+      entries.delete(key(userId, draftId))
     },
     beginSave(userId: string, draftId: string, snapshot: DraftSnapshot) {
       const draftKey = key(userId, draftId)
@@ -37,6 +44,10 @@ export function createDraftMemory() {
     },
     clearUnconfirmed(userId: string, draftId: string) {
       unconfirmed.delete(key(userId, draftId))
+    },
+    markConflict(userId: string, draftId: string) {
+      const entry = entries.get(key(userId, draftId))
+      if (entry) entry.conflict = true
     },
     hasUnconfirmedSave(userId: string, draftId: string) {
       return unconfirmed.has(key(userId, draftId))

@@ -1,6 +1,6 @@
 # Roadmap MyWHMS.MobileWeb
 
-Baseline hồ sơ **2026-12-12**. Backend khảo sát tại `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc. MW-01A đã **OWNER_ACCEPTED / CLOSED** trong phạm vi demo, MW-BE-01 đã **MERGED / MAIN CI VERIFIED**. MW-01B đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi tích hợp đọc qua Caddy dev. Mốc tiếp theo là MW-01C. [Hồ sơ MW-01A](../acceptance/MW-01A.md) · [Hồ sơ MW-01B](../acceptance/MW-01B.md).
+Baseline hồ sơ **2026-12-12**. Backend khảo sát tại `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc. MW-01A đã **OWNER_ACCEPTED / CLOSED** trong phạm vi demo, MW-BE-01 đã **MERGED / MAIN CI VERIFIED**. MW-01B đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi tích hợp đọc qua Caddy dev. MW-01C đã triển khai và chờ review. [Hồ sơ MW-01A](../acceptance/MW-01A.md) · [Hồ sơ MW-01B](../acceptance/MW-01B.md) · [Hồ sơ MW-01C](../acceptance/MW-01C.md).
 
 ## Mục tiêu sử dụng đầu tiên
 
@@ -12,7 +12,7 @@ Trên browser mobile, tài khoản thử có quyền phù hợp mở `/m/`, đă
 | **MW-01A** (CLOSED) | UI mẫu độc lập: list/new/detail, popup lookup, editor; fixture rõ nhãn; toolchain/lockfile/CI tối thiểu | MW-00 | MW-G01, phần mô phỏng của G04/G06/G07/G08 |
 | **MW-BE-01** (OWNER_ACCEPTED / MERGED / MAIN CI VERIFIED) | Backend companion: bootstrap JSON versioned, lookup/projection và permission mapping đã xác định; tài liệu backend đồng bộ | MW-00; PR riêng trong MyWHMS | MW-G03/G04/G05, regression backend liên quan |
 | **MW-01B** (CLOSED, Main CI PASS) | Client đăng nhập, bootstrap và tra cứu dữ liệu thật qua cùng origin; Caddy dev profile | MW-01A + MW-BE-01 | MW-G02/G03/G04/G05, account cache |
-| **MW-01C** (NEXT / PLANNED) | Create/Update/Retrieve Draft thật; revision conflicts, unknown save outcome, hết phiên và dữ liệu đang nhập | MW-01B | MW-G04/G05/G06/G07 |
+| **MW-01C** (IMPLEMENTED / REVIEW PENDING) | Create/Update/Retrieve Draft thật, xử lý xung đột phiên bản, chưa rõ kết quả lưu và hết phiên | MW-01B | MW-G04/G05/G06/G07 và phần phiên ghi của G03 |
 | **MW-01D** | Static artifact, Caddy trial, release/rollback, stop/reopen, browser/thiết bị thật và hồ sơ mẫu hoàn chỉnh | MW-01C | MW-G02/G08/G09/G10; tổng hợp mọi gate áp dụng |
 | **MW-02** | Mở rộng nghiệp vụ Sales đã được chọn: có thể gồm Confirm/cancel/close và quyền Sales riêng | Sau mẫu; cần chốt phạm vi nghiệp vụ | Gate hiện hữu + reservation/concurrency/security tương ứng |
 | **MW-03** | Khôi phục nháp bền/PWA hoặc tính năng field sales nếu có yêu cầu | Sau mẫu; cần contract dữ liệu offline | Storage/account lifecycle, migration, synchronization tương ứng |
@@ -52,9 +52,9 @@ Profile live dùng transport `mobile-v1` cùng origin qua Caddy và giữ chính
 
 ## MW-01C — lưu Draft và phục hồi
 
-Mở Create/Update với flat request đúng API và `retry:false`; không pause/queue/replay mutation. Ngăn nhấn lặp, giữ input khi lỗi, xử lý stale Revision. Mất phản hồi sau Create phải hiện `OutcomeUnknown`; chưa có idempotency operation để tự xác nhận “chưa tạo”. Không tự tìm theo khách/ngày rồi kết luận là đúng đơn. Mốc này phải chứng minh round-trip với số chuỗi và mở lại dữ liệu đã lưu.
+Client gửi Create/Update theo DTO phẳng, khóa editor khi đang lưu và giữ input trong tab theo account và ID đơn. Sau ACK hợp lệ, màn chi tiết lấy bản server qua Retrieve. Khi xung đột revision, người dùng xem bản hiện tại và quyết định có bỏ phần đang nhập để dùng bản server hay không. Khi mất ACK, client giữ trạng thái **Chưa rõ kết quả lưu** và khóa gửi lại trong tab. Với Create, danh sách chỉ hỗ trợ đối chiếu thủ công vì API chưa có định danh cho lần lưu. [API](../engineering/API_CONTRACT.md#3-adapter-lỗi-và-tương-thích) · [Bằng chứng MW-01C](../acceptance/MW-01C.md).
 
-Đơn có thuế/đơn vị ngoài phạm vi mẫu hiển thị read-only, không tự xóa hoặc thay field. Confirm/reserve chưa mở; tổng chưa được backend chốt hiện “Chưa chốt”.
+Đơn có thuế hoặc đơn vị ngoài phạm vi mẫu chỉ xem. Tổng chưa được backend chốt hiển thị **Chưa chốt**. Confirm và reservation thuộc MW-02.
 
 ## MW-01D — bản build và closeout mẫu
 

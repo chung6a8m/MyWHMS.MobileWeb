@@ -30,6 +30,7 @@ export function App({ router, gateway = liveGateway, scenario, language = 'vi' }
     Toast.clear()
     void queryClient.cancelQueries()
     queryClient.removeQueries()
+    queryClient.getMutationCache().clear()
   }))
   const locale = language === 'vi' ? viVN : enUS
 

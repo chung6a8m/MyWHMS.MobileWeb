@@ -4,7 +4,7 @@ export type BlockedReason =
 
 export type ErrorCode = BlockedReason | 'BackendContractUnavailable' | 'ValidationError'
   | 'SalesOrderRevisionConflict' | 'NotFound' | 'ReadUnavailable'
-  | 'OutcomeUnknown' | 'Offline' | 'LoginRejected' | 'RateLimited' | 'WriteDisabled'
+  | 'OutcomeUnknown' | 'Offline' | 'LoginRejected' | 'RateLimited'
 
 export class GatewayError extends Error {
   constructor(public readonly code: ErrorCode) {
