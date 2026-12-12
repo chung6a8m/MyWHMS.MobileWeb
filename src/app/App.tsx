@@ -8,6 +8,7 @@ import { LanguageContext } from '../shared/i18n/messages'
 import type { messages } from '../shared/i18n/messages'
 import { createSessionStore } from '../features/session/session-store'
 import { createDraftMemory } from '../features/sales/draft-state'
+import { createDraftStorage } from '../features/sales/draft-storage'
 import { liveGateway } from '../shared/api/live-gateway'
 import type { MobileGateway } from '../shared/api/gateway'
 import type { MockScenario } from '../mocks/gateway'
@@ -24,7 +25,9 @@ interface AppProps {
 
 export function App({ router, gateway = liveGateway, scenario, language = 'vi' }: AppProps) {
   const [queryClient] = useState(createMobileQueryClient)
-  const [memory] = useState(createDraftMemory)
+  const [memory] = useState(() => createDraftMemory(
+    gateway.mode === 'live' && import.meta.env.VITE_MW03_DRAFT_RECOVERY === 'true' ? createDraftStorage() : undefined,
+  ))
   const [session] = useState(() => createSessionStore(gateway, () => {
     Dialog.clear()
     Toast.clear()

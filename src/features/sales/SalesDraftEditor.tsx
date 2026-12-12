@@ -13,6 +13,7 @@ import { Panel } from '../../shared/ui/Panel'
 import { ReadState } from '../../shared/ui/ReadState'
 import { CustomerPicker } from '../lookups/CustomerPicker'
 import { ProductPicker } from '../lookups/ProductPicker'
+import { useDraftStorageStatus } from './DraftStorageGate'
 import { blankDraft, canStartDraft, canUpdateDraft, createPayload } from './draft-form'
 import type { DraftForm } from './draft-form'
 import type { DraftSnapshot, DraftSubmission } from './draft-state'
@@ -24,7 +25,9 @@ import { useSaveDraft } from './use-save-draft'
 
 type DraftPanel = { kind: 'warehouse' | 'customer' | 'product' | 'compare' } | { kind: 'line'; lineId: string }
 
-function CompareOrder({ id, onReplace }: { id: string; onReplace?: (order: OrderDetails) => void }) {
+function CompareOrder({ id, onReplace, afterRevision }: {
+  id: string; onReplace?: (order: OrderDetails) => void; afterRevision?: string
+}) {
   const t = useMessages()
   const result = useOrder(id, { compare: true })
   if (result.isFetching || !result.isSuccess) {
@@ -38,7 +41,8 @@ function CompareOrder({ id, onReplace }: { id: string; onReplace?: (order: Order
       <ul className="line-list">{result.data.lines.map(line => (
         <li key={line.LineId} className="line-tile"><LineFacts line={line} /></li>
       ))}</ul>
-      {onReplace && <Button color="danger" fill="outline" onClick={() => onReplace(result.data)}>
+      {onReplace && (!afterRevision || BigInt(result.data.summary.Revision) > BigInt(afterRevision)) &&
+        <Button color="danger" fill="outline" onClick={() => onReplace(result.data)}>
         {t.loadCurrent}
       </Button>}
     </div>
@@ -100,6 +104,8 @@ function DraftFormBody({ initial, canEdit, readFailed, actionLocked, userId, dra
   const [revision, setRevision] = useState(remembered?.revision ?? initial?.summary.Revision)
   const [waitingRevision, setWaitingRevision] = useState<string>()
   const [dirty, setDirty] = useState(Boolean(remembered))
+  const [discarding, setDiscarding] = useState(false)
+  const resetting = useRef(false)
   const highest = useRef<string | null>(remembered?.highestLineId ?? null)
   const { control, subscribe, getValues, reset, setValue } = useForm<DraftForm>({
     defaultValues: remembered?.form ?? blankDraft(initial),
@@ -143,10 +149,15 @@ function DraftFormBody({ initial, canEdit, readFailed, actionLocked, userId, dra
   }
 
   const { save, state, resetSave } = useSaveDraft(userId, draftId, saved)
+  const storageStatus = useDraftStorageStatus(userId, draftId)
+  const storageUnsafe = storageStatus === 'unavailable' || storageStatus === 'otherTab'
+  const retryLocalInput = canEdit && !readFailed && memory.canRetryInput(userId, draftId)
   const saving = state.status === 'saving'
   const unknown = state.status === 'outcomeUnknown'
-  const conflict = state.status === 'rejected' && state.code === 'SalesOrderRevisionConflict'
-  const frozen = !canEdit || readFailed || actionLocked || saving || unknown || Boolean(waitingRevision)
+  const conflict = (state.status === 'rejected' && state.code === 'SalesOrderRevisionConflict') ||
+    Boolean(memory.durable && dirty && initial && revision !== initial.summary.Revision && !unknown)
+  const frozen = !canEdit || readFailed || actionLocked || saving || unknown || discarding ||
+    storageStatus === 'otherTab' || Boolean(waitingRevision)
   const panelVisible = Boolean(panel && location.hash === 'panel' && (!frozen || panel.kind === 'compare'))
 
   useLayoutEffect(() => {
@@ -171,6 +182,7 @@ function DraftFormBody({ initial, canEdit, readFailed, actionLocked, userId, dra
   useEffect(() => subscribe({
     formState: { values: true },
     callback: ({ values }) => {
+      if (resetting.current) return
       memory.write(userId, draftId, { form: values, revision, highestLineId: highest.current })
       setDirty(true)
     },
@@ -182,7 +194,9 @@ function DraftFormBody({ initial, canEdit, readFailed, actionLocked, userId, dra
     if (waitingRevision && BigInt(current) < BigInt(waitingRevision)) return
     if (!waitingRevision && revision === current) return
     highest.current = null
+    resetting.current = true
     reset(blankDraft(initial))
+    resetting.current = false
     setRevision(current)
     setWaitingRevision(undefined)
     setDirty(false)
@@ -196,15 +210,17 @@ function DraftFormBody({ initial, canEdit, readFailed, actionLocked, userId, dra
   }, [panelVisible])
 
   useBlocker({
-    enableBeforeUnload: () => dirty || saving || unknown,
+    enableBeforeUnload: () => memory.durable
+      ? storageStatus === 'writing' || (dirty && storageUnsafe)
+      : dirty || saving || unknown,
     shouldBlockFn: async ({ current, next }) => {
       if (current.pathname === next.pathname || allowLeave.current) return false
-      if (saving) return true
-      if (!dirty && !unknown) return false
+      if (saving || discarding) return true
+      if ((!dirty && !unknown) || storageStatus === 'stored' || (memory.durable && unknown && !storageUnsafe)) return false
       const leave = await Dialog.confirm({
         title: t.discard, content: t.discardHelp, confirmText: t.leave, cancelText: t.stay,
       })
-      if (leave) memory.discard(userId, draftId)
+      if (leave && !memory.durable) memory.discard(userId, draftId)
       return !leave
     },
   })
@@ -247,7 +263,7 @@ function DraftFormBody({ initial, canEdit, readFailed, actionLocked, userId, dra
   }
 
   async function submit() {
-    if (!canChangeDraft() || activePanel.current || conflict) return
+    if (!canChangeDraft() || activePanel.current || conflict || storageUnsafe) return
     setNotice('')
     const form = getValues()
     if (!form.warehouseId || !form.customer || !calendarDate.safeParse(form.orderDate).success) {
@@ -265,26 +281,51 @@ function DraftFormBody({ initial, canEdit, readFailed, actionLocked, userId, dra
     await save({ input: payload, snapshot: { form, revision, highestLineId: highest.current } })
   }
 
-  function replaceConflictingDraft(order: OrderDetails) {
-    if (!session.isCurrentGeneration(generation)) return
+  function resetInput(order: OrderDetails | null) {
     closePanel()
-    void queryClient.cancelQueries({ queryKey: detailKey, exact: true })
     highest.current = null
+    resetting.current = true
     reset(blankDraft(order))
-    setRevision(order.summary.Revision)
+    resetting.current = false
+    setRevision(order?.summary.Revision)
     setDirty(false)
     setNotice('')
-    memory.discard(userId, draftId)
-    resetSave()
-    queryClient.setQueryData(detailKey, order)
+    if (!memory.hasUnconfirmedSave(userId, draftId)) resetSave()
   }
 
-  let saveError: string | undefined
+  async function discardInput(order: OrderDetails | null, replacing = false) {
+    if (discarding || !session.isCurrentGeneration(generation)) return
+    setDiscarding(true)
+    try {
+      if (memory.durable) {
+        const confirmed = await Dialog.confirm({
+          title: t.discardRecoveryTitle,
+          content: unknown && !replacing ? t.discardStoredUnknown : t.discardStoredHelp,
+          confirmText: t.discardRecovery, cancelText: t.keepRecovery,
+        })
+        if (!confirmed || !session.isCurrentGeneration(generation)) return
+        if (!await memory.discardRecoveryInput(userId, draftId, replacing ? order?.summary.Revision : undefined) ||
+            !session.isCurrentGeneration(generation)) return
+      } else {
+        memory.discard(userId, draftId)
+      }
+      if (replacing && order) {
+        void queryClient.cancelQueries({ queryKey: detailKey, exact: true })
+        queryClient.setQueryData(detailKey, order)
+      }
+      resetInput(order)
+    } finally {
+      setDiscarding(false)
+    }
+  }
+
+  let saveError = conflict ? t.conflict : undefined
   if (state.status === 'rejected') {
     const reasons: Record<string, string> = {
       Offline: t.offline, SalesOrderRevisionConflict: t.conflict, AntiforgeryRejected: t.csrf,
       WarehouseScopeDenied: t.scope, AccessRevoked: t.forbidden, AccountChanged: t.changed, NotFound: t.notFound,
       SalesOrderActionBlocked: t.actionLocked,
+      DraftStorageUnavailable: t.draftStorageError,
     }
     saveError = reasons[state.code] ?? t.invalidSave
   }
@@ -302,13 +343,15 @@ function DraftFormBody({ initial, canEdit, readFailed, actionLocked, userId, dra
   }
   if (panelVisible && panel?.kind === 'customer') {
     panelBody = <CustomerPicker warehouseId={warehouseId}
-      onSelect={selected => editPanel(() => { setValue('customer', selected); closePanel() })} />
+      onSelect={({ Id, Name }) => editPanel(() => { setValue('customer', { Id, Name }); closePanel() })} />
   }
   if (panelVisible && panel?.kind === 'product') {
     panelBody = <ProductPicker warehouseId={warehouseId} onSelect={product => editPanel(() => addProduct(product))} />
   }
   if (panelVisible && panel?.kind === 'compare' && initial) {
-    panelBody = <CompareOrder id={initial.summary.Id} onReplace={conflict ? replaceConflictingDraft : undefined} />
+    const sentRevision = unknown && memory.durable ? memory.unconfirmedRevision(userId, draftId) : undefined
+    panelBody = <CompareOrder id={initial.summary.Id} onReplace={!storageUnsafe && (conflict || (unknown && memory.durable))
+      ? order => void discardInput(order, true) : undefined} afterRevision={sentRevision} />
   }
   if (panelVisible && line) {
     panelBody = <SalesLineEditor line={line} disabled={frozen}
@@ -371,14 +414,22 @@ function DraftFormBody({ initial, canEdit, readFailed, actionLocked, userId, dra
         <div className="draft-footer">
           <div className="total"><span>{t.total}</span><strong>{initial?.totals.Total ?? t.pending}</strong></div>
           {(notice || saveError) && <p className="field-error" role="alert">{notice || saveError}</p>}
-          {unknown && <div className="outcome" role="alert"><strong>{t.unknown}</strong>
+          {(unknown || memory.hasUnconfirmedSave(userId, draftId) && !saving) && <div className="outcome" role="alert"><strong>{t.unknown}</strong>
             <p>{initial ? t.reconcileUpdate : t.reconcile}</p></div>}
           {initial && (conflict || unknown) && <Button onClick={event => openPanel(event, { kind: 'compare' })}>{t.reviewCurrent}</Button>}
           {waitingRevision && !readFailed && <p role="status">{t.loading}</p>}
-          {canEdit && <Button type="submit" color="primary" block disabled={frozen || conflict}>
+          {canEdit && <Button type="submit" color="primary" block disabled={frozen || conflict || storageUnsafe}>
             {saving ? t.saving : t.save}
           </Button>}
-          {canEdit && <small>{t.discardHelp}</small>}
+          {canEdit && storageStatus === 'off' && <small>{t.discardHelp}</small>}
+          {storageStatus === 'writing' && <small role="status">{t.draftStoring}</small>}
+          {storageStatus === 'stored' && <small role="status">{t.draftStored}</small>}
+          {storageUnsafe && <p role="alert">{storageStatus === 'otherTab' ? t.draftOtherTab : t.draftStorageError}</p>}
+          {retryLocalInput && <Button fill="outline" onClick={() => {
+            if (session.isCurrentGeneration(generation)) void memory.retryInput(userId, draftId)
+          }}>{t.retryDraftInput}</Button>}
+          {memory.durable && dirty && !saving && !storageUnsafe && <Button fill="outline" disabled={discarding}
+            onClick={() => void discardInput(initial)}>{t.discardRecovery}</Button>}
         </div>
       </form>
       <Panel title={panel ? title[panel.kind] : ''} visible={panelVisible} onClose={closePanel}>{panelBody}</Panel>

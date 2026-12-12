@@ -4,7 +4,7 @@
 
 MW-01B triển khai state machine phiên cho đọc dữ liệu và xem trước đơn trong SPA. MW-01C dùng cùng phiên cho ghi Draft và xử lý kết quả ghi. Baseline backend là `4609ccafcf424718c17a11169769c552f1392ed1`, với `mobile-v1` tại merge `a4e97dcfbf9cece6e669bac209683628fe7c45a2`. [Hồ sơ MW-01B](../acceptance/MW-01B.md) · [Hồ sơ MW-01C](../acceptance/MW-01C.md) · [WHMS-UX-01][ux] · [Startup][startup].
 
-Màn mẫu giữ nội dung chưa lưu trong **bộ nhớ tab**. Draft đã được backend xác nhận lưu có thể mở lại từ server. Reload, đóng tab hoặc hệ điều hành thu hồi tab kết thúc bảo toàn dữ liệu chưa lưu; UI phải nói rõ. IndexedDB, service worker và đồng bộ offline thuộc MW-03, không được ngầm đưa vào MVP.
+Màn mẫu giữ nội dung chưa lưu trong **bộ nhớ tab**. Draft đã được backend xác nhận lưu có thể mở lại từ server. Bản thử MW-03 bổ sung khôi phục qua IndexedDB theo §6.
 
 ## 1. Auth và request binding
 
@@ -67,6 +67,22 @@ Confirm, Cancel và Close dùng cùng preflight, account header và CSRF như l�
 ACK hợp lệ cho phép báo đã thực hiện lệnh, rồi chờ Retrieve revision mới. Khi thiếu ACK hợp lệ hoặc context đã đổi sau dispatch, giữ khóa trong tab và cho người dùng tải lại bản hiện tại. Revision tăng chứng minh revision đã gửi hết hiệu lực và cho phép thao tác mới theo bản server. Trạng thái hiện tại vẫn có thể là kết quả của một thao tác đồng thời khác. Nếu revision chưa tăng hoặc Retrieve lỗi, giữ khóa. Reconnect và xác thực lại chỉ tải dữ liệu, không gửi lại lệnh. Sau reload hoặc đóng trang, lần truy cập mới lấy bản đã lưu từ server.
 
 `SalesOrderPendingDeliveries` khóa riêng Hủy và Đóng của tài khoản và đơn đó trong tab, kể cả khi bản đã đọc trước đó chưa có phiếu giao. Người dùng phải tải bản hiện tại. Retrieve thành công với `HasOpenDeliveries: false` mở lại các lệnh phù hợp kể cả khi revision đơn giữ nguyên. Khi đọc lỗi hoặc phiếu giao vẫn mở, khóa tiếp tục có hiệu lực. Người dùng chủ động gửi lệnh tiếp theo.
+
+## 6. MW-03 — khôi phục bản nhập trên thiết bị thử nghiệm
+
+Bật `VITE_MW03_DRAFT_RECOVERY=true` khi chạy Vite hoặc build live cho thử nghiệm dữ liệu tổng hợp. Artifact ghi `draftRecovery` trong manifest. Bản live mặc định và demo dùng bộ nhớ tab. Sau lần tải mới, chỉ khôi phục khi Bootstrap đã xác nhận lại account, quyền thao tác và quyền đọc danh mục. Cả kho của bản đang nhập và kho của đơn server (nếu có) phải được xác minh. Mở đơn hiện có cần Retrieve hiện hành. Khi revision khác, giữ revision và dữ liệu người dùng đã nhập để đối chiếu. Người dùng chủ động bỏ bản nhập để dùng bản server.
+
+IndexedDB v1 lưu một bản nhập tạo mới cho mỗi tài khoản và một bản nhập riêng cho mỗi ID đơn. Chỉ lưu trường biểu mẫu, revision gốc, bộ đếm dòng, trạng thái đối chiếu và thời hạn. Snapshot rỗng một phần có thể khôi phục nguyên dạng. Các thay đổi ghi đè cần khớp dấu phiên bản của record trong cùng giao dịch IndexedDB. Sau khi bỏ bản nhập hoặc lưu thành công, chỉ giữ khóa định danh và dấu phiên bản để tab cũ không thể tạo lại nội dung đã xóa. Phần nội dung hết hạn sau 24 giờ kể từ lần ghi cục bộ cuối, được loại khi client mở vùng lưu trữ lần sau. Record hỏng hoặc phiên bản không hỗ trợ khóa ghi đơn và báo lỗi thay vì diễn giải dữ liệu không tương thích. Khi không truy cập được storage, bản thử khóa thao tác Lưu nháp để tránh gửi khi chưa kiểm tra được lần gửi trước.
+
+Client ghi dấu chờ đối chiếu trước khi dispatch Create/Update. Nếu chưa thể ghi dấu hoặc phiên thay đổi trước dispatch, không gửi lệnh. ACK hợp lệ hoặc từ chối rõ ràng xử lý dấu này khi tài khoản và ngữ cảnh còn phù hợp. Nếu chưa rõ kết quả, dấu tối thiểu gồm tài khoản, khóa bản nháp, kho và revision đã gửi (Update) vẫn còn sau hết hạn hoặc xóa nội dung. Update có thể bỏ khóa sau khi Retrieve thấy revision lớn hơn và người dùng chọn dùng bản server. Điều này loại khả năng gửi lại cùng revision; kết quả riêng của lần gửi cũ vẫn có thể chưa xác định. Create chưa có receipt đối chiếu nên ô tạo mới của tài khoản trên trình duyệt đó giữ khóa khi chưa rõ kết quả. Các dấu này không là hàng đợi và không sinh request ghi khi mở lại, đăng nhập hoặc reconnect. Confirm/Cancel/Close tiếp tục theo §5.
+
+IndexedDB thuộc origin và browser profile. Thử nghiệm dùng dữ liệu tổng hợp. Xóa dữ liệu website, chế độ riêng tư hoặc cơ chế thu hồi storage của browser có thể làm mất bản cục bộ và dấu đối chiếu. [Các ca nghiệm thu MW-03](../acceptance/MW-03.md).
+
+Mỗi lần gửi mới mang định danh cục bộ riêng trong dấu IndexedDB. ACK hợp lệ hoặc kết quả từ chối chỉ hoàn tất dấu khớp định danh, kể cả khi tab khác đã bỏ nội dung. Nếu IndexedDB lỗi sau ACK, client báo đơn đã được lưu và cho thử hoàn tất thao tác cục bộ. Trong thời gian chờ, `localStorage` giữ riêng ACK tối thiểu theo định danh lần gửi (`Id`, `Revision`, `State`). Client chỉ dùng dấu này khi khớp bản ghi của tài khoản, kho và revision đã xác minh, rồi xóa khi hoàn tất. Nếu cả hai vùng lưu trữ đều lỗi, ACK chỉ còn trong trang đang mở. Thử hoàn tất không gửi Create/Update.
+
+Nếu ghi snapshot thất bại, refresh phiên cùng tài khoản giữ phần nhập mới hơn trong RAM sau khi xác minh lại quyền và kho. Người dùng có thể thử ghi cục bộ với dấu phiên bản gốc. Khi tab khác đã ghi phiên bản mới, thao tác lưu tiếp tục khóa để bảo toàn bản đang giữ ở hai tab. Khi quay lại route của đơn đã có, lần mở mới phải nhận được Retrieve thành công trước khi đọc bản nhập vào editor, kể cả khi query cache còn dữ liệu từ lần mở trước.
+
+Nếu một tab giữ phần nhập chưa ghi được và phát hiện ACK của tab khác, màn hình cho xem phần nhập đang giữ và cho thử hoàn tất ACK riêng. Hoàn tất chỉ dọn dấu lần gửi khớp trong IndexedDB. Tab giữ RAM vẫn ở màn hình hiện tại với Save bị khóa và dấu phiên bản gốc được giữ để tránh ghi đè.
 
 [ux]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/docs/engineering/WHMS-UX-01-SESSION.md
 [startup]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Initialization/Startup.cs
