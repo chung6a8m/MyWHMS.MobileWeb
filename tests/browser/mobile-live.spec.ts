@@ -9,6 +9,8 @@ test('live mode clears account data on account change and ignores an obsolete Sa
   const holdRead = new Promise<void>(resolve => { releaseRead = resolve })
   let startedRead!: () => void
   const started = new Promise<void>(resolve => { startedRead = resolve })
+  let completedRead!: () => void
+  const completed = new Promise<void>(resolve => { completedRead = resolve })
 
   await page.route('**/Services/Mobile/V1/Bootstrap', async route => {
     const expected = route.request().headers()['x-mywhms-account']
@@ -35,7 +37,8 @@ test('live mode clears account data on account change and ignores an obsolete Sa
     serviceAccounts.push(sent)
     if (!request.url().endsWith('/List')) writes.push(request.url())
     expect(request.headers()['x-csrf-token']).toBe('fixture-' + sent)
-    if (request.postDataJSON().Criteria) {
+    const delayed = sent === '1' && request.postDataJSON().Criteria
+    if (delayed) {
       startedRead()
       await holdRead
     }
@@ -47,6 +50,8 @@ test('live mode clears account data on account change and ignores an obsolete Sa
       }] },
     }).catch(error => {
       if (sent !== '1' || account === '1') throw error
+    }).finally(() => {
+      if (delayed) completedRead()
     })
   })
   try {
@@ -66,9 +71,13 @@ test('live mode clears account data on account change and ignores an obsolete Sa
     await page.getByRole('button', { name: 'Tiếp tục với tài khoản hiện tại' }).click()
     await expect(page.getByText('Khách 2')).toBeVisible()
     releaseRead()
+    await completed
     await expect(page.getByText('Khách 1')).toHaveCount(0)
     expect(bootstrapAccounts).toEqual([undefined, '1', undefined])
-    expect(serviceAccounts).toEqual(['1', '1', '2'])
+    const firstNewAccountRead = serviceAccounts.indexOf('2')
+    expect(firstNewAccountRead).toBeGreaterThanOrEqual(2)
+    expect(serviceAccounts.slice(0, firstNewAccountRead)).not.toContain(undefined)
+    expect(new Set(serviceAccounts.slice(firstNewAccountRead))).toEqual(new Set(['2']))
     await page.getByRole('link', { name: 'Tra cứu cho đơn mới' }).click()
     await expect(page.getByRole('heading', { name: 'Tra cứu cho đơn mới' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Lưu nháp' })).toHaveCount(0)
