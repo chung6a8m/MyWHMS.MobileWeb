@@ -1,6 +1,6 @@
 # Acceptance matrix — MyWHMS.MobileWeb
 
-Ngày: 2026-12-12. Ma trận theo dõi gate đầy đủ của mẫu tích hợp. Xem phạm vi từng increment trong [MW-01A](MW-01A.md), [MW-BE-01](MW-BE-01.md), [MW-01B](MW-01B.md#closeout--2026-12-12), [MW-01C](MW-01C.md) [MW-01D](MW-01D.md) và [MW-02](MW-02.md).
+Ngày: 2026-12-12. Ma trận theo dõi gate đầy đủ của mẫu tích hợp. Xem phạm vi từng increment trong [MW-01A](MW-01A.md), [MW-BE-01](MW-BE-01.md), [MW-01B](MW-01B.md#closeout--2026-12-12), [MW-01C](MW-01C.md) [MW-01D](MW-01D.md), [MW-02](MW-02.md) và [MW-03](MW-03.md).
 
 Phạm vi sản phẩm: [màn mẫu bán hàng](../product/MOBILE_SALES_MVP.md). Hợp đồng liên quan: [API](../engineering/API_CONTRACT.md), [session và drafts](../engineering/SESSION_AND_DRAFTS.md). Backend tham chiếu: `4609ccafcf424718c17a11169769c552f1392ed1`; phải ghi SHA backend thực tế khi chạy.
 
@@ -47,7 +47,7 @@ Các ca dưới đây bổ sung tiêu chí cho gate, không yêu cầu chạy m�
 | MW-01C | **OWNER_ACCEPTED / CLOSED**; LOCAL_VERIFIED cho 10/10 ca real integration Caddy dev và CI_VERIFIED (PR/Main) cho frontend; F04-01/F04-02 VERIFIED FIXED, 5/5 live fixture sau fix. Chỉ nghiệm thu phần áp dụng của G03/G04/G05/G06/G07/G10. Real integration và fixture regression giữ SHA riêng. Static artifact, stop/reopen, rollback, thiết bị thật và production Sales policy còn NOT_VERIFIED. [Closeout](MW-01C.md#closeout--2026-12-12). |
 | MW-01D | **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED**; LOCAL_VERIFIED cho phần G02/G09 trên Caddy tĩnh Windows loopback và Chromium 360/390 của G08. Smoke G03/G04/G06/G07, gồm `MW-PERSIST-01`; G10 giữ riêng 12/12 ca ban đầu và 8/8 requalification F05-01/F05-02 VERIFIED FIXED. [Closeout](MW-01D.md#closeout--2026-12-12). Thiết bị thật, trust trên thiết bị, target host và production Sales authorization còn `NOT_VERIFIED`. |
 | MW-02 | **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED**; LOCAL_VERIFIED cho 8/8 ca gốc và 10/10 requalification Caddy dev HTTPS/LocalDB (gồm F06-01/F06-02 VERIFIED FIXED), phần áp dụng G03/G04/G05/G06/G07/G08/G10. [Closeout](MW-02.md#closeout--2026-12-13). Thiết bị thật, CA trust, target host và production Sales authorization còn NOT_VERIFIED. |
-| MW-03 | **SCOPE APPROVED / LOCAL_VERIFIED** cho khôi phục bản nhập bằng IndexedDB với dữ liệu tổng hợp. 5/5 Caddy dev/LocalDB và 8/8 Chromium fixture, với SHA nguồn và giới hạn riêng theo [hồ sơ MW-03](MW-03.md). |
+| MW-03 | **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED**; LOCAL_VERIFIED cho khôi phục IndexedDB opt-in với dữ liệu tổng hợp: 5/5 ca gốc, 8/8 và 9/9 requalification Caddy dev HTTPS/LocalDB, F07-01–F07-04 VERIFIED FIXED; PR/Main CI PASS gồm 15/15 MW-03 Chromium fixture. Giữ SHA từng lượt theo [closeout](MW-03.md#closeout--2026-12-13). Thiết bị thật, CA trust, OS tab eviction, target host và production Sales authorization còn NOT_VERIFIED. |
 
 MW-G10 áp dụng cho mọi increment; evidence mock, local, CI, thiết bị và target host vẫn giữ nhãn riêng.
 
@@ -61,4 +61,4 @@ Trước mỗi increment, lập impact plan ngắn: delta, gate chịu ảnh hư
 
 ## Điều kiện kết thúc màn mẫu
 
-Màn mẫu tích hợp chỉ hoàn thành khi các gate liên quan tới profile bàn giao đã đạt bằng chứng thực tế, các lỗi chặn đã xử lý và Owner chấp nhận phạm vi. Chứng cứ local Caddy chứng minh mô hình triển khai trên laptop; production cần target-host evidence và quyết định vận hành riêng. Confirm/Cancel/Close đã được nghiệm thu riêng trong MW-02 với dữ liệu tổng hợp, không gán PASS cho profile static/production mới. Durable offline drafts và native packaging vẫn ngoài phạm vi.
+Màn mẫu tích hợp chỉ hoàn thành khi các gate liên quan tới profile bàn giao đã đạt bằng chứng thực tế, các lỗi chặn đã xử lý và Owner chấp nhận phạm vi. Chứng cứ local Caddy chứng minh mô hình triển khai trên laptop; production cần target-host evidence và quyết định vận hành riêng. Confirm/Cancel/Close đã được nghiệm thu riêng trong MW-02 với dữ liệu tổng hợp, không gán PASS cho profile static/production mới. MW-03 chỉ nghiệm thu khôi phục IndexedDB opt-in trên profile thử nghiệm đã duyệt, không phải đồng bộ offline. PWA, ghi offline, native packaging và rollout production vẫn ngoài phạm vi.

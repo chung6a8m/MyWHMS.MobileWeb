@@ -1,6 +1,6 @@
 # Mục lục triển khai
 
-Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER_ACCEPTED / CLOSED)**, backend **MW-BE-01 (Main CI PASS)**, tích hợp đọc **MW-01B (OWNER_ACCEPTED / CLOSED; Main CI PASS)**, ghi Draft **MW-01C (OWNER_ACCEPTED / CLOSED; Main CI PASS)** trial tĩnh **MW-01D (OWNER_ACCEPTED / CLOSED; Main CI PASS trên phạm vi Windows loopback trial)** và vòng đời đơn **MW-02 (OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED; dữ liệu tổng hợp Caddy dev/LocalDB)**.
+Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER_ACCEPTED / CLOSED)**, backend **MW-BE-01 (Main CI PASS)**, tích hợp đọc **MW-01B (OWNER_ACCEPTED / CLOSED; Main CI PASS)**, ghi Draft **MW-01C (OWNER_ACCEPTED / CLOSED; Main CI PASS)** trial tĩnh **MW-01D (OWNER_ACCEPTED / CLOSED; Main CI PASS trên phạm vi Windows loopback trial)** vòng đời đơn **MW-02 (OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED; dữ liệu tổng hợp Caddy dev/LocalDB)** và khôi phục bản nhập **MW-03 (OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED; IndexedDB opt-in, dữ liệu tổng hợp)**.
 
 | Tài liệu | Nội dung cần dùng |
 |---|---|
@@ -21,7 +21,7 @@ Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER
 | [MW-01C receipt và closeout](acceptance/MW-01C.md#closeout--2026-12-12) | Ghi Draft, precision, xung đột, khóa phiên/quyền, mất ACK và bằng chứng Caddy dev |
 | [MW-01D receipt và closeout](acceptance/MW-01D.md#closeout--2026-12-12) | Artifact tĩnh, release/rollback, stop/reopen, F05-01/F05-02, Owner acceptance, Main CI và gate còn chờ |
 | [MW-02 receipt và closeout](acceptance/MW-02.md#closeout--2026-12-13) | Confirm, Cancel, Close; reservation, F06-01/F06-02, Owner acceptance, Main CI và giới hạn |
-| [MW-03 receipt](acceptance/MW-03.md) | Khôi phục bản nhập, tài khoản/kho, revision, hết hạn và khóa sau mất ACK |
+| [MW-03 receipt và closeout](acceptance/MW-03.md#closeout--2026-12-13) | Khôi phục bản nhập, tài khoản/kho, revision, hết hạn, khóa sau mất ACK, F07-01–F07-04, Owner acceptance, Main CI và giới hạn |
 | [Documentation baseline](acceptance/MW-00.md) | Phạm vi đối chiếu và kiểm tra cho commit tài liệu |
 
 ## Cách đọc trạng thái
