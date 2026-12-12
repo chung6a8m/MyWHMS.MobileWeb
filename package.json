@@ -17,7 +17,8 @@
     "test:e2e": "playwright test",
     "test:e2e:live": "playwright test --config playwright.live.config.ts",
     "build": "vite build --mode live",
-    "build:demo": "vite build --mode demo"
+    "build:demo": "vite build --mode demo",
+    "trial": "node scripts/trial.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.7",

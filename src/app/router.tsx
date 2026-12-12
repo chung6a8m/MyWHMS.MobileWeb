@@ -1,4 +1,5 @@
-import { createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from '@tanstack/react-router'
+import { lazy } from 'react'
+import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router'
 import type { RouterHistory } from '@tanstack/react-router'
 import { Root, RouteError, RouteNotFound } from '../routes/root'
 
@@ -12,13 +13,16 @@ const start = createRoute({
 })
 
 const list = createRoute({
-  getParentRoute: () => rootRoute, path: '/sales/orders', component: lazyRouteComponent(() => import('../routes/sales-orders'), 'SalesOrdersRoute'),
+  getParentRoute: () => rootRoute, path: '/sales/orders', wrapInSuspense: true,
+  component: lazy(async () => ({ default: (await import('../routes/sales-orders')).SalesOrdersRoute })),
 })
 const newDraft = createRoute({
-  getParentRoute: () => rootRoute, path: '/sales/orders/new', component: lazyRouteComponent(() => import('../routes/sales-order-new'), 'SalesOrderNewRoute'),
+  getParentRoute: () => rootRoute, path: '/sales/orders/new', wrapInSuspense: true,
+  component: lazy(async () => ({ default: (await import('../routes/sales-order-new')).SalesOrderNewRoute })),
 })
 export const orderDetail = createRoute({
-  getParentRoute: () => rootRoute, path: '/sales/orders/$orderId', component: lazyRouteComponent(() => import('../routes/sales-order-detail'), 'SalesOrderDetailRoute'),
+  getParentRoute: () => rootRoute, path: '/sales/orders/$orderId', wrapInSuspense: true,
+  component: lazy(async () => ({ default: (await import('../routes/sales-order-detail')).SalesOrderDetailRoute })),
 })
 
 export function createAppRouter(history?: RouterHistory) {

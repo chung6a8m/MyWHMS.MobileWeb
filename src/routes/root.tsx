@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useMobile, useSession } from '../app/gateway-context'
 import { useMessages } from '../shared/i18n/messages'
 import { SessionBoundary } from '../features/session/SessionBoundary'
+import { ReleaseNotice } from '../app/ReleaseNotice'
 
 function DemoControls() {
   const { scenario, session } = useMobile()
@@ -72,6 +73,7 @@ export function Root() {
         </NavBar>
       </header>
       <main className="layout">
+        <ReleaseNotice />
         {scenario && <aside className="demo-banner"><span>{t.mock}</span><span>{context?.DisplayName}</span></aside>}
         <SessionBoundary><Outlet /></SessionBoundary>
         <DemoControls />
