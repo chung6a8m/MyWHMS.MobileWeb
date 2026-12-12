@@ -83,6 +83,20 @@ Fixtures tối thiểu gồm list, retrieve có Lines, save acknowledgment, 400 
 
 Xử lý recovery, retry và mất ACK theo [Session and drafts](SESSION_AND_DRAFTS.md).
 
+## 4. MW-02 — vòng đời đơn bán đã lưu
+
+Tại cùng backend `a4e97dcfbf9cece6e669bac209683628fe7c45a2`, MobileWeb gọi `POST /Services/Sales/SalesOrder/{Confirm,Cancel,Close}` với body phẳng `{ Id, Revision }` dạng chuỗi Int64. ACK phải trả đúng `Id`, `Revision` kế tiếp và State đích. Client tải lại Retrieve để hiển thị trạng thái, dòng hàng và tổng tiền từ server. [SalesOrderEndpoint](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/src/MyWHMS.Web/Modules/Sales/SalesEndpoints.cs) · [SalesDocumentRequest/Response](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/src/MyWHMS.Web/Modules/Sales/SalesRequests.cs).
+
+| Lệnh | Điều kiện trạng thái | Quyền hiệu lực | Kết quả |
+|---|---|---|---|
+| Confirm | Nháp (`1`) | `Warehouse:Confirm` | Đã xác nhận (`2`); chốt tổng và giữ hàng toàn đơn trong giao dịch. |
+| Cancel | Nháp (`1`) hoặc Đã xác nhận (`2`); không còn phiếu giao mở | `Warehouse:Cancel` | Đã hủy (`4`); giải phóng lượng còn giữ nếu có. |
+| Close | Đã xác nhận (`2`); không còn phiếu giao mở | `Warehouse:Close` | Đã đóng (`3`); giải phóng lượng còn giữ. |
+
+Client đọc quyền trong `mobile-v1.Permissions` và `HasOpenDeliveries` trong Retrieve. Backend kiểm tra lại quyền, kho, revision, trạng thái và điều kiện phiếu giao trong giao dịch. Xung đột revision/trạng thái yêu cầu tải bản hiện tại. `InsufficientAvailableStock` và `SalesOrderPendingDeliveries` là lỗi nghiệp vụ rõ ràng. [SalesOrders](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/src/MyWHMS.Web/Modules/Sales/Services/SalesOrders.cs) · [InventoryReservations](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/src/MyWHMS.Web/Modules/Inventory/Services/InventoryReservations.cs).
+
+Với lệnh vòng đời, client phân loại các mã nghiệp vụ HTTP 400 đã đối chiếu tại backend `a4e97dc`, gồm `ProductNotPhysical`, `SalesAmountOverflow`, `InventoryBusy` và các lỗi số lượng, đơn vị hoặc dữ liệu giữ hàng. Các mã đã xác minh tương ứng với lệnh bị từ chối trong giao dịch. Client giữ khóa `OutcomeUnknown` khi phản hồi bị mất, sai cấu trúc, lỗi 5xx hoặc chứa mã nghiệp vụ ngoài danh sách. [ProductUnitSnapshots](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/src/MyWHMS.Web/Modules/MasterData/Services/ProductUnitSnapshots.cs) · [CommercialAmounts](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/src/MyWHMS.Web/Modules/Common/CommercialAmounts.cs) · [InventoryLocks và rollback](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/src/MyWHMS.Web/Modules/Inventory/Services/InventoryLocks.cs).
+
 [session]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Membership/Account/AccountPage.Session.cs
 [account]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Membership/Account/AccountPage.cs
 [sales-endpoints]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/SalesEndpoints.cs

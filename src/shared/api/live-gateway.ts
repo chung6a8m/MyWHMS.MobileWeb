@@ -7,6 +7,7 @@ import type { MobileBootstrapV1, OrderLineView, OrderSummary, Search } from './c
 import { GatewayError } from './errors'
 import type { ErrorCode } from './errors'
 import type { MobileGateway } from './gateway'
+import { orderActionAck, orderActionRequest, orderActionRules } from './order-actions'
 
 const bootstrapPath = '/Services/Mobile/V1/Bootstrap'
 const salesPath = '/Services/Sales/SalesOrder'
@@ -31,6 +32,25 @@ const wireErrors = new Map<string, ErrorCode>([
   ['InactivatedAccount', 'LoginRejected'],
 ])
 const saveValidationCodes = new Set(['InvalidRequest', 'InvalidSalesOrder', 'InventoryBusy'])
+// HTTP 400 codes from SalesOrders, ProductUnitSnapshots, and InventoryReservations at a4e97dc.
+const orderActionRejections = new Map<string, ErrorCode>([
+  ['ProductNotPhysical', 'ProductNotPhysical'],
+  ['SalesAmountOverflow', 'SalesAmountOverflow'],
+  ['InsufficientAvailableStock', 'InsufficientAvailableStock'],
+  ['SalesOrderPendingDeliveries', 'SalesOrderPendingDeliveries'],
+  ['InventoryBusy', 'InventoryBusy'],
+  ['InvalidRequest', 'ValidationError'],
+  ['InvalidSalesOrder', 'ValidationError'],
+  ['InvalidInputQuantity', 'ValidationError'],
+  ['UnknownProductUnit', 'ValidationError'],
+  ['InvalidConversionFactor', 'ValidationError'],
+  ['BaseQuantityOverflow', 'ValidationError'],
+  ['InexactBaseQuantity', 'ValidationError'],
+  ['InvalidReservation', 'ValidationError'],
+  ['InventoryBaseUnitMismatch', 'ValidationError'],
+  ['InventoryReservationNotFound', 'ValidationError'],
+  ['InventoryReservationConflict', 'ValidationError'],
+])
 
 const state = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
 const orderDate = z.union([calendarDate, z.iso.datetime({ local: true, offset: true })])
@@ -69,7 +89,7 @@ function csrfToken() {
   return token
 }
 
-async function json(path: string, signal?: AbortSignal, expectedAccount?: string, body?: object, write = false) {
+async function json(path: string, signal?: AbortSignal, expectedAccount?: string, body?: object, write?: 'draft' | 'order-action') {
   const headers = new Headers({ Accept: 'application/json' })
   if (expectedAccount) headers.set('X-MyWHMS-Account', expectedAccount)
   if (body) {
@@ -112,8 +132,9 @@ async function json(path: string, signal?: AbortSignal, expectedAccount?: string
   }
   if (serviceError) {
     const code = serviceError.Code
-    throw new GatewayError(wireErrors.get(code) ?? (login ? 'LoginRejected'
-      : !write || saveValidationCodes.has(code) ? 'ValidationError' : 'OutcomeUnknown'))
+    const actionRejection = write === 'order-action' && response.status === 400 ? orderActionRejections.get(code) : undefined
+    throw new GatewayError(wireErrors.get(code) ?? actionRejection ?? (login ? 'LoginRejected'
+      : !write || (write === 'draft' && saveValidationCodes.has(code)) ? 'ValidationError' : 'OutcomeUnknown'))
   }
   if (!response.ok) throw new GatewayError(invalidResponse)
   return payload
@@ -219,10 +240,21 @@ export const liveGateway: MobileGateway = {
     if (!parsed.success) throw new GatewayError('ValidationError')
     const body = parsed.data
     const payload = await json(salesPath + (body.Id ? '/Update' : '/Create'),
-      AbortSignal.timeout(30_000), context.UserId, body, true)
+      AbortSignal.timeout(30_000), context.UserId, body, 'draft')
     const ack = saveAckSchema.safeParse(payload)
     const revision = body.Revision ? BigInt(body.Revision) + 1n : 1n
     if (!ack.success || (body.Id && body.Id !== ack.data.Id) || BigInt(ack.data.Revision) !== revision) {
+      throw new GatewayError('OutcomeUnknown')
+    }
+    return ack.data
+  },
+  async actOnOrder(action, input, context) {
+    const request = orderActionRequest.safeParse(input)
+    if (!request.success) throw new GatewayError('ValidationError')
+    const payload = await json(salesPath + '/' + action, AbortSignal.timeout(30_000), context.UserId, request.data, 'order-action')
+    const ack = orderActionAck.safeParse(payload)
+    if (!ack.success || ack.data.Id !== input.Id || ack.data.State !== orderActionRules[action].to ||
+        BigInt(ack.data.Revision) !== BigInt(input.Revision) + 1n) {
       throw new GatewayError('OutcomeUnknown')
     }
     return ack.data

@@ -2,6 +2,7 @@ import type {
   CustomerOption, DraftSaveInput, MobileBootstrapV1, OrderDetails, OrderSummary, Page,
   ProductOption, SaveAck, Search,
 } from './contracts'
+import type { OrderAction, OrderActionAck, OrderActionRequest } from './order-actions'
 
 export type LoginCredentials = { Username: string; Password: string }
 
@@ -14,4 +15,5 @@ export interface MobileGateway {
   searchCustomers(query: Search, signal?: AbortSignal, context?: MobileBootstrapV1): Promise<Page<CustomerOption>>
   searchProducts(query: Search, signal?: AbortSignal, context?: MobileBootstrapV1): Promise<Page<ProductOption>>
   saveDraft(input: DraftSaveInput, context?: MobileBootstrapV1): Promise<SaveAck>
+  actOnOrder?(action: OrderAction, input: OrderActionRequest, context: MobileBootstrapV1): Promise<OrderActionAck>
 }

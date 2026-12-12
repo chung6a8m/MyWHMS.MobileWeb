@@ -1,0 +1,135 @@
+{
+  "clientTestedSha": "f1ad746af335aa8c48f012420c918ec6e432442a",
+  "backendTestedSha": "a4e97dcfbf9cece6e669bac209683628fe7c45a2",
+  "backendDllSha256": "b2c9b5c840043d8dcd33020501f9aa75a1eab29e41b6c0638a98eef8b7418825",
+  "backendPublishManifestSha256": "1b96a61cafd1b8310adf7b1bc9db624d69fb0d25b135fbd986b5f9fdb3fbc3fe",
+  "clientLockSha256": "b0d96fdf3a8187359a064981ff7895403bd58599b0f3d4dfc49875eff68eac44",
+  "timestampUtc": "2026-12-12T17:19:27.702Z",
+  "os": "win32 10.0.26300",
+  "node": "24.23.0",
+  "runtimeVersion": "10.0.16",
+  "sqlVersion": "15.0.4382.1",
+  "browser": "Chromium 160.0.8195.19",
+  "profile": "https://127.0.0.1:8443",
+  "caddy": "v2.11.2 h1:iOlpsSiSKqEW+SIXrcZsZ/NO74SzB/ycqqvAIEfIm64=",
+  "fixture": "MyWhmsMobileB_Trial, synthetic orders and distinct warehouse grants for two regular accounts",
+  "browserIgnoresLocalCertificateErrors": true,
+  "cases": [
+    {
+      "id": "MW02-CONFIRM",
+      "result": "PASS",
+      "observed": {
+        "Id": "9007199254741036",
+        "Revision": "2",
+        "total": "17.000000",
+        "reserved": "2.125000",
+        "commands": 1
+      }
+    },
+    {
+      "id": "F06-02",
+      "result": "PASS",
+      "observed": {
+        "id": "9007199254741036",
+        "rejectedRevision": "2",
+        "finalRevision": "3",
+        "rejectedCode": "SalesOrderPendingDeliveries",
+        "rejectedHttpStatus": 400,
+        "injectedRetrieveStatus": 503,
+        "blockedOnFailedAndOpenRetrieve": true,
+        "clearedOnSuccessfulRetrieve": true,
+        "commandsBeforeManualClose": 1
+      }
+    },
+    {
+      "id": "MW02-FINISH",
+      "result": "PASS",
+      "observed": {
+        "closed": "9007199254741036",
+        "cancelledDraft": "9007199254741037",
+        "cancelledConfirmed": "9007199254741038",
+        "blockedWithOpenDelivery": [
+          "Close",
+          "Cancel"
+        ],
+        "finalReserved": "0.000000",
+        "ledgerRows": 1
+      }
+    },
+    {
+      "id": "F06-01",
+      "result": "PASS",
+      "observed": {
+        "id": "9007199254741039",
+        "rejectedCode": "ProductNotPhysical",
+        "rejectedHttpStatus": 400,
+        "rejectedRevision": "1",
+        "reservationClaimsAfterRejection": 0,
+        "reservedAfterRejection": "0.000000",
+        "commandsBeforeManualCancel": 1,
+        "finalRevision": "2"
+      }
+    },
+    {
+      "id": "MW02-RESERVE",
+      "result": "PASS",
+      "observed": {
+        "insufficientDraft": "9007199254741040",
+        "winner": "9007199254741041",
+        "loser": "9007199254741042",
+        "reserved": "5.000000",
+        "ledgerRows": 1
+      }
+    },
+    {
+      "id": "MW02-CONFLICT",
+      "result": "PASS",
+      "observed": {
+        "Id": "9007199254741043",
+        "Revision": "2",
+        "acceptedConcurrentState": 2,
+        "resultingRevision": "3"
+      }
+    },
+    {
+      "id": "MW02-PERMISSION",
+      "result": "PASS",
+      "observed": {
+        "missingPermission": "AccessDenied",
+        "outsideWarehouse": "WarehouseScopeDenied",
+        "revokedBeforeCommand": true
+      }
+    },
+    {
+      "id": "MW02-OUTCOME",
+      "result": "PASS",
+      "observed": {
+        "id": "9007199254741046",
+        "sentRevision": "2",
+        "retrievedRevision": "3",
+        "commands": 1
+      }
+    },
+    {
+      "id": "MW02-SESSION",
+      "result": "PASS",
+      "observed": {
+        "expiredRequestRejected": true,
+        "commandReplays": 0,
+        "draftRevision": "1"
+      }
+    },
+    {
+      "id": "MW02-MOBILE",
+      "result": "PASS",
+      "observed": {
+        "widths": [
+          360,
+          390
+        ],
+        "noHorizontalOverflow": true,
+        "uncaughtPageErrors": 0
+      }
+    }
+  ]
+}

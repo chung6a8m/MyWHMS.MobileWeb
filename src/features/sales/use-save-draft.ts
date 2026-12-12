@@ -36,6 +36,7 @@ export function useSaveDraft(userId: string, draftId: string, onSaved: (ack: Sav
     mutationFn: ({ sent, generation }: { sent: DraftSubmission; generation: number }) => {
       if (!navigator.onLine) throw new GatewayError('Offline')
       const context = session.ensureCanSave(sent.input, userId, generation)
+      if (memory.orderAction(userId, draftId)) throw new GatewayError('SalesOrderActionBlocked')
       if (!memory.beginSave(userId, draftId, sent.snapshot)) throw new GatewayError('OutcomeUnknown')
       return gateway.mode === 'live' ? gateway.saveDraft(sent.input, context) : gateway.saveDraft(sent.input)
     },
@@ -44,7 +45,8 @@ export function useSaveDraft(userId: string, draftId: string, onSaved: (ack: Sav
   })
 
   async function save(submission: DraftSubmission) {
-    if (busy.current || memory.hasUnconfirmedSave(userId, draftId) || memory.read(userId, draftId)?.conflict) return
+    if (busy.current || memory.orderAction(userId, draftId) || memory.hasUnconfirmedSave(userId, draftId) ||
+        memory.read(userId, draftId)?.conflict) return
     if (!navigator.onLine) {
       setState({ status: 'rejected', code: 'Offline' })
       return

@@ -148,4 +148,55 @@ describe('mobile-v1 live transport (MyWHMS a4e97dcf contract fixtures)', () => {
     await expect(liveGateway.saveDraft(draft, context)).rejects.toMatchObject({ code })
     expect(fetch).toHaveBeenCalledTimes(1)
   })
+
+  it.each([['Confirm', 2], ['Cancel', 4], ['Close', 3]] as const)('binds %s to its exact revision and expected state', async (action, State) => {
+    document.cookie = 'CSRF-TOKEN=lifecycle; Path=/'
+    const body = { Id: order.Id, Revision: '9007199254740995' }
+    const ack = { ...body, Revision: '9007199254740996', State }
+    const fetch = stub(data(ack))
+    await expect(liveGateway.actOnOrder!(action, body, context)).resolves.toEqual(ack)
+    const [path, init] = fetch.mock.calls[0]
+    expect(path).toBe('/Services/Sales/SalesOrder/' + action)
+    expect(JSON.parse(String(init?.body))).toEqual(body)
+    expect(new Headers(init?.headers).get('X-MyWHMS-Account')).toBe('42')
+    expect(new Headers(init?.headers).get('X-CSRF-TOKEN')).toBe('lifecycle')
+    for (const wrong of [{ State: 1 }, { Revision: body.Revision }, { Id: '999' }]) {
+      fetch.mockResolvedValueOnce(data({ ...ack, ...wrong }))
+      await expect(liveGateway.actOnOrder!(action, body, context)).rejects.toMatchObject({ code: 'OutcomeUnknown' })
+    }
+  })
+
+  it.each([
+    ['Confirm', 'ProductNotPhysical', 'ProductNotPhysical'],
+    ['Confirm', 'SalesAmountOverflow', 'SalesAmountOverflow'],
+    ['Confirm', 'InsufficientAvailableStock', 'InsufficientAvailableStock'],
+    ['Close', 'SalesOrderPendingDeliveries', 'SalesOrderPendingDeliveries'],
+    ['Cancel', 'InventoryBusy', 'InventoryBusy'],
+    ['Confirm', 'UnknownProductUnit', 'ValidationError'],
+    ['Confirm', 'InvalidInputQuantity', 'ValidationError'],
+    ['Confirm', 'InvalidConversionFactor', 'ValidationError'],
+    ['Confirm', 'BaseQuantityOverflow', 'ValidationError'],
+    ['Confirm', 'InexactBaseQuantity', 'ValidationError'],
+    ['Confirm', 'InvalidReservation', 'ValidationError'],
+    ['Confirm', 'InventoryBaseUnitMismatch', 'ValidationError'],
+    ['Close', 'InventoryReservationNotFound', 'ValidationError'],
+    ['Cancel', 'InventoryReservationConflict', 'ValidationError'],
+    ['Confirm', 'InvalidSalesOrder', 'ValidationError'],
+    ['Cancel', 'InvalidRequest', 'ValidationError'],
+  ] as const)('treats %s HTTP 400 %s as a definite rejection', async (action, code, expected) => {
+    document.cookie = 'CSRF-TOKEN=lifecycle; Path=/'
+    const fetch = stub(data({ Error: { Code: code } }, 400))
+    await expect(liveGateway.actOnOrder!(action, { Id: order.Id, Revision: '5' }, context)).rejects.toMatchObject({ code: expected })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([[400, 'UnmappedBusinessError'], [502, 'ProductNotPhysical']] as const)(
+    'keeps an ambiguous HTTP %s %s outcome unknown', async (status, Code) => {
+      document.cookie = 'CSRF-TOKEN=lifecycle; Path=/'
+      const fetch = stub(data({ Error: { Code } }, status))
+      await expect(liveGateway.actOnOrder!('Confirm', { Id: order.Id, Revision: '5' }, context))
+        .rejects.toMatchObject({ code: 'OutcomeUnknown' })
+      expect(fetch).toHaveBeenCalledTimes(1)
+    },
+  )
 })

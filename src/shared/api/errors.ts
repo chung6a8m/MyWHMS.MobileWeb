@@ -4,6 +4,8 @@ export type BlockedReason =
 
 export type ErrorCode = BlockedReason | 'BackendContractUnavailable' | 'ValidationError'
   | 'SalesOrderRevisionConflict' | 'NotFound' | 'ReadUnavailable'
+  | 'InsufficientAvailableStock' | 'SalesOrderPendingDeliveries' | 'SalesOrderActionBlocked'
+  | 'ProductNotPhysical' | 'SalesAmountOverflow' | 'InventoryBusy'
   | 'OutcomeUnknown' | 'Offline' | 'LoginRejected' | 'RateLimited'
 
 export class GatewayError extends Error {
