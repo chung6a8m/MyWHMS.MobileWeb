@@ -42,3 +42,26 @@ Trong vòng đầu, ca tạo đơn phát hiện lựa chọn kho chưa được 
 | MW-G03, MW-G05, MW-G09, MW-G10 | Xác thực backend, authorization thật, release/rollback và nghiệm thu Owner còn `NOT_VERIFIED`. GitHub Actions công bố kết quả check `validate` theo SHA của PR. |
 
 MW-BE-01 cung cấp bootstrap và qualification API trong repo MyWHMS. MW-01B kết nối profile đọc cùng origin sau khi có backend companion. [Roadmap](../roadmap/ROADMAP.md).
+
+
+## Kiểm chứng sau review PR #2
+
+Review ngày **2026-12-12** đánh giá HEAD `8210702515fd89ea3d3648d938253abdb42b738b`. Bằng chứng gốc ở các mục trên giữ SHA `7c795e2c7cff8a3b004d3dcd0c4084a18669ade2` và lần chạy CI gốc. [CI trước review](https://github.com/chung6a8m/MyWHMS.MobileWeb/actions/runs/48944580279).
+
+| Finding | Thay đổi và kiểm chứng |
+|---|---|
+| F02-01, P1 | Khoá popup chỉnh sửa trong lúc chờ ACK và khi kết quả lưu chưa rõ. Callback cũ hết hiệu lực khi đóng popup hoặc bắt đầu lưu. ACK và bản giữ lại khi mất ACK dùng snapshot đã gửi. Playwright kiểm tra Forward với picker sản phẩm/khách hàng, xác nhận xoá đến trễ và mở lại đơn. Unit test đối chiếu payload đã gửi, dữ liệu lưu trong gateway và snapshot phục hồi. [Finding F02-01](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/2#discussion_r4897479786). |
+| F02-02, P2 | List và lookup ẩn kết quả cache khi refetch lỗi, hiển thị **Thử lại**. Chi tiết đơn giữ giá trị đang nhập, báo dữ liệu cũ và khoá sửa/lưu đến khi retry thành công. Kiểm tra refetch lỗi trên đúng query key rồi phục hồi. [Finding F02-02](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/2#discussion_r4897479790). |
+
+| Bằng chứng mới | Kết quả |
+|---|---|
+| Client runtime đã chạy | `30ad110ce7058c669c2a107ff103aa772db7129d`. Windows, Node `24.23.0`, npm `11.21.3`, Vite `8.4.2`, Playwright `1.66.0`, Chromium `160.0.8195.19`. SHA-256 lockfile `b0d96fdf3a8187359a064981ff7895403bd58599b0f3d4dfc49875eff68eac44`. |
+| `npm run lint`, `npm run typecheck`, `npm run test:unit` | PASS. 19 unit test trong 7 file. |
+| `npm.cmd run test:e2e -- --project=chromium` | PASS, 14 ca. Bốn ca mới tái hiện lỗi Forward và refetch trên bản trước sửa. Xác nhận xoá trễ cũng được kiểm chứng trên bản sửa. |
+| `npm run build`, `npm run build:demo` | PASS. Hai manifest có `dirty: false`, `verifiedBackendRevision: null`. Vite vẫn cảnh báo chunk entry vượt 500 kB minified. |
+| Live `dist` | SHA-256 manifest `ef2513e34e923c2eb9aa556c1af0fa01c269cc61e4db3446c6041d93a084ba5d`, SHA-256 HTML `b4e0e0afa98be553552811800edc56bb148a55a684ebdd30a9ff20ab0ca4a932`. |
+| Demo `dist-demo` | SHA-256 manifest `7ec0897f316431d7b6c7c1ce6f1d1d62b45e1b3cd7ee3c3a048985559b6d4de0`, SHA-256 HTML `4bbf556f1f1bf37ade42432eed033a38b38c5b1534125e62a29e0626354a69a5`. |
+| Smoke artifact qua Vite preview | PASS. HTTP loopback, redirect 308 từ `/m`, deep link 200, asset thiếu 404. Bản live hiển thị **Chưa kết nối MyWHMS**. Console Chromium không có lỗi hoặc cảnh báo trong lần smoke. |
+| CI cho candidate | Check `validate` chạy với SHA của từng candidate trên [PR #2](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/2/checks). |
+
+Phạm vi kiểm chứng bổ sung là frontend mô phỏng. Backend HTTP, SQL, Caddy, thiết bị thật và Owner acceptance giữ trạng thái `NOT_VERIFIED`.
