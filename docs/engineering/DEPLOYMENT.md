@@ -1,6 +1,6 @@
 # Triển khai độc lập, cùng origin
 
-Trạng thái: **DESIGNED / NOT_VERIFIED**. Đây là hợp đồng triển khai để hiện thực ở MW-01D; cấu hình dưới đây là ví dụ chưa chạy, không phải cấu hình production đã nghiệm thu. Quyết định repo/build/deploy riêng và Caddy cùng origin đã được Owner chốt trong [Owner decisions](../decisions/OWNER_DECISIONS.md).
+MW-01B cung cấp profile Caddy dev cho session và đọc dữ liệu. Profile artifact, phát hành và rollback thuộc MW-01D. Quyết định repo/build/deploy riêng và Caddy cùng origin đã được Owner chốt trong [Owner decisions](../decisions/OWNER_DECISIONS.md).
 
 ## 1. Phân phối request
 
@@ -80,6 +80,22 @@ Giữ một origin chính thức trong mỗi profile; không trộn `localhost`,
 
 **Profile tích hợp chuẩn:** browser → Caddy → Vite cho `/m/*`, MyWHMS cho phần còn lại. Dùng `handle /m/*` để proxy sang Vite và **giữ** `/m`; Vite/Router cùng base như bản build. Caddy phải chuyển tiếp WebSocket HMR; cấu hình endpoint WebSocket theo đúng Vite được pin. Pin cổng bằng `strictPort`, bind loopback theo mặc định; chỉ mở profile LAN có chủ đích khi thử điện thoại. (S6)
 
+### Khởi động MW-01B trên Windows
+
+1. Chọn artifact MyWHMS có `mobile-v1` và đối chiếu SHA trong manifest với [MW-01B](../acceptance/MW-01B.md). Nếu dùng workspace trial hiện hữu, đọc SHA trong manifest release được chọn trước khi chạy `Start-Dev.ps1 -Workspace <existing-workspace> -NoBrowser`. Giữ nguyên dữ liệu workspace.
+2. Khi MyWHMS đã nghe ở cổng loopback, chạy `npm run dev` từ repo MobileWeb. Vite dùng `127.0.0.1:5173` theo mặc định.
+3. Dùng Caddy **2.11.2**, đối chiếu SHA-512 của gói tải với checksum release. Thay cổng ví dụ bằng cổng thực tế của backend. [Caddy v2.11.2](https://github.com/caddyserver/caddy/releases/tag/v2.11.2).
+
+```powershell
+$env:MW_DEV_BACKEND_PORT = '5000'
+caddy validate --config Caddyfile.dev --adapter caddyfile
+caddy run --config Caddyfile.dev --adapter caddyfile
+```
+
+Mở [http://127.0.0.1:8080/m/](http://127.0.0.1:8080/m/). [Caddyfile.dev](../../Caddyfile.dev) giữ nguyên path khi proxy tới Vite và backend. Vite chuyển `/m` tới `/m/`, giữ query string, và phục vụ deep link trong nhánh mobile. WebSocket HMR đi qua origin đang mở. Đặt `MW_DEV_VITE_PORT` tương ứng nếu chạy `npm run dev -- --port <port>`. Dừng các tiến trình dev từ từng terminal bằng Ctrl+C.
+
+Thử HTTPS loopback bằng `$env:MW_DEV_ORIGIN = 'https://127.0.0.1:8443'` trước khi validate và chạy Caddy. Profile dev bind loopback và tắt cài CA tự động. Cấu hình browser thử nghiệm tin CA nội bộ của Caddy theo chủ đích. Bên MyWHMS, bật `UseForwardedHeaders=True` qua cấu hình host hỗ trợ và tin hop loopback thực tế. Từ cùng origin HTTPS, kiểm tra login MVC, URL trở về `/m/`, CSRF và cờ `Secure` của cookie. (S5–S6, B1)
+
 **Profile Vite trực tiếp tùy chọn:** chỉ nghiệm thu khi proxy đủ login/API/assets, cookie và return URL. Không mặc định ghép `base: '/m/'` với proxy `/Services` là đã hoạt động: tài liệu Vite yêu cầu chú ý prefix proxy khi dùng base không tương đối. Có thể dùng profile root `/` riêng cho phát triển nhanh, nhưng kết quả đó không thay thế bằng chứng `/m/` với Caddy. Không dùng `allowedHosts: true` hay `cors: true` để xử lý sai routing. (S6)
 
 Backend `Start-Dev.ps1` hiện chỉ có `-Workspace`/`-NoBrowser`; nó chạy **published release đã chọn**, không tự chạy C# vừa sửa. Trial hiện dùng HTTP loopback và loại các biến môi trường kế thừa, trong đó có `UseForwardedHeaders`. Một profile HTTPS qua Caddy cần cấu hình source host hoặc bổ sung cơ chế cấu hình trial có kiểm soát; không hứa thêm env var tùy ý sẽ có tác dụng. Không sửa trực tiếp release đã có provenance. (B4)
@@ -96,7 +112,7 @@ Giữ assets của release hiện tại, release rollback và mọi release còn
 
 ## 6. Bằng chứng cần có ở MW-01D
 
-Routing matrix phải gồm `/m`, query/redirect, deep link/reload, JS/CSS thật, asset thiếu, login assets, API 401/403/409, backend ngừng hoạt động và HMR. Thử deploy khi tab cũ chưa tải lazy chunk; thử rollback; bảo toàn bản nháp đang nhập. Ghi cả frontend SHA, backend SHA, Caddy/Vite versions, profile, HTTP/HTTPS, browser/device và artifact hash. Caddy syntax validation, browser emulation và điện thoại thật là các bằng chứng khác nhau. Các kết quả hiện tại đều **NOT_VERIFIED**; xem [acceptance](../acceptance/ACCEPTANCE_MATRIX.md).
+Routing matrix phải gồm `/m`, query/redirect, deep link/reload, JS/CSS thật, asset thiếu, login assets, API 401/403/409, backend ngừng hoạt động và HMR. Thử deploy khi tab cũ chưa tải lazy chunk; thử rollback; bảo toàn bản nháp đang nhập. Ghi cả frontend SHA, backend SHA, Caddy/Vite versions, profile, HTTP/HTTPS, browser/device và artifact hash. [Bằng chứng dev MW-01B](../acceptance/MW-01B.md) · [Gate artifact và thiết bị](../acceptance/ACCEPTANCE_MATRIX.md).
 
 ## Nguồn
 

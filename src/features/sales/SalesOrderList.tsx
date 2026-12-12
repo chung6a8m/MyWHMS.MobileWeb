@@ -7,6 +7,7 @@ import { useMessages } from '../../shared/i18n/messages'
 import { Pagination } from '../../shared/ui/Pagination'
 import { ReadState } from '../../shared/ui/ReadState'
 import { guardedRead } from '../session/session-store'
+import { canStartDraft } from './draft-form'
 
 export function StatusChip({ state }: { state: OrderSummary['State'] }) {
   const t = useMessages()
@@ -16,6 +17,7 @@ export function StatusChip({ state }: { state: OrderSummary['State'] }) {
 export function SalesOrderList() {
   const t = useMessages()
   const { gateway, session } = useMobile()
+  const live = gateway.mode === 'live'
   const { context, generation } = useSession()
   const id = useId()
   const [text, setText] = useState('')
@@ -24,14 +26,15 @@ export function SalesOrderList() {
   const scope = useQueryScope(warehouseId)
   const result = useQuery({
     queryKey: [...scope, 'orders', text, skip],
-    queryFn: ({ signal }) => guardedRead(session, generation, () => gateway.listOrders({ text, skip, take: 10, warehouseId }, signal)),
+    queryFn: ({ signal }) => guardedRead(session, generation,
+      verified => gateway.listOrders({ text, skip, take: 10, warehouseId }, signal, verified)),
   })
   return (
     <section aria-labelledby="orders-heading">
       <div className="page-heading">
         <h1 id="orders-heading">{t.orders}</h1>
-        {context?.Capabilities.CanCreateSalesDraft && <Link className="primary-link" to="/sales/orders/new">
-          <span aria-hidden="true">+</span> {t.newDraft}
+        {canStartDraft(context, live) && <Link className="primary-link" to="/sales/orders/new">
+          <span aria-hidden="true">+</span> {live ? t.previewDraft : t.newDraft}
         </Link>}
       </div>
       <div className="filters">

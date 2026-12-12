@@ -8,7 +8,7 @@ import { LanguageContext } from '../shared/i18n/messages'
 import type { messages } from '../shared/i18n/messages'
 import { createSessionStore } from '../features/session/session-store'
 import { createDraftMemory } from '../features/sales/draft-state'
-import { liveGateway } from '../shared/api/gateway'
+import { liveGateway } from '../shared/api/live-gateway'
 import type { MobileGateway } from '../shared/api/gateway'
 import type { MockScenario } from '../mocks/gateway'
 import { GatewayContext } from './gateway-context'
@@ -40,8 +40,35 @@ export function App({ router, gateway = liveGateway, scenario, language = 'vi' }
 
   useEffect(() => {
     void session.refresh()
-    return session.cancel
-  }, [session])
+    if (gateway.mode !== 'live') return session.cancel
+    const channel = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('MyWHMS.Session')
+    const refresh = () => { void session.refresh() }
+    function onVisibility() {
+      if (document.visibilityState === 'visible') refresh()
+      else session.suspend()
+    }
+    function onPageHide(event: PageTransitionEvent) {
+      if (event.persisted) session.suspend()
+    }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) refresh()
+    }
+    if (channel) channel.onmessage = event => {
+      if (event.data === 'changed') void session.refresh({ supersede: true })
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pageshow', onPageShow)
+    window.addEventListener('online', refresh)
+    return () => {
+      session.cancel()
+      channel?.close()
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pageshow', onPageShow)
+      window.removeEventListener('online', refresh)
+    }
+  }, [gateway.mode, session])
 
   return (
     <LanguageContext.Provider value={language}>

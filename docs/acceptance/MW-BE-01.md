@@ -1,6 +1,6 @@
 # MW-BE-01 — Backend companion acceptance
 
-Ngày: **2026-12-12**. **LOCAL_VERIFIED / PR CI VERIFIED / OWNER_ACCEPTED / MERGED** trong phạm vi backend companion; Main CI còn đang kiểm tra, chưa đánh dấu CLOSED.
+Ngày: **2026-12-12**. **LOCAL_VERIFIED / PR CI VERIFIED / OWNER_ACCEPTED / MERGED / MAIN CI VERIFIED** trong phạm vi backend companion.
 
 [MyWHMS PR #37](https://github.com/chung6a8m/MyWHMS/pull/37) · [Owner acceptance](https://github.com/chung6a8m/MyWHMS/pull/37#issuecomment-7648658988) · [Backend contract và local receipt](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/docs/engineering/MW-BE-01-MOBILE-API.md).
 
@@ -23,7 +23,7 @@ Delta laptop tested SHA đến PR HEAD: chỉ `docs/architecture/APPLICATION_ARC
 - Windows, SDK 10.0.405 / runtime 10.0.16, Node 24.23.0 / npm 11.21.3, LocalDB 15.0.4382.1, headless Chrome; HTTP loopback, synthetic database, cleanup PASS.
 - Qualification build 13/13 phases, 0 warnings/errors; HTTP session PASS; Chrome 21 checks, 0 page errors; session-state unit tests 5/5. Reviewer đối chiếu hồ sơ, không chạy lại test trên laptop.
 - PR CI tại `cb902cd407144ff17666e4404b65ea8908c8bf04`: [G-VENDOR](https://github.com/chung6a8m/MyWHMS/actions/runs/48951657989) PASS 2/2, [Foundation](https://github.com/chung6a8m/MyWHMS/actions/runs/48951658089) PASS 2/2.
-- Main CI tại `a4e97dcfbf9cece6e669bac209683628fe7c45a2`: [G-VENDOR](https://github.com/chung6a8m/MyWHMS/actions/runs/48954532436) PASS; [Foundation](https://github.com/chung6a8m/MyWHMS/actions/runs/48954532473) IN_PROGRESS ở thời điểm ghi hồ sơ. Không gán PR CI thành Main CI.
+- Main CI tại `a4e97dcfbf9cece6e669bac209683628fe7c45a2`: PASS cho cả [G-VENDOR](https://github.com/chung6a8m/MyWHMS/actions/runs/48954532436) và [Foundation](https://github.com/chung6a8m/MyWHMS/actions/runs/48954532473). Foundation PASS trên Ubuntu và Windows.
 
 ## Phạm vi và gate
 
@@ -32,8 +32,8 @@ Delta laptop tested SHA đến PR HEAD: chỉ `docs/architecture/APPLICATION_ARC
 | MW-G03 | Bootstrap version, active/expired/inactive, expected-account, CSRF, ticket times và passive check, native session regression | NOT_VERIFIED |
 | MW-G04 | Backend lookup field projection, paging/search, physical-product criteria, exact decimal string và wire types | NOT_VERIFIED |
 | MW-G05 | Synthetic regular account, Warehouse scope, permission changes và server-side denial; shared rights ngoài mobile ghi rõ | NOT_VERIFIED |
-| MW-G10 | Raw laptop evidence review, distinct SHA, PR CI và Owner acceptance | NOT_VERIFIED (Main CI và full client gates chưa hoàn tất) |
+| MW-G10 | Raw laptop evidence review, distinct SHA, PR CI, Main CI và Owner acceptance | NOT_VERIFIED cho bộ gate client đầy đủ |
 
 Trial account có MasterData:Read, Warehouse:View/Create/Update và grant kho rõ ràng. Quyền này không cô lập Sales; không suy ra Salesperson hay ownership policy. Chưa kiểm chứng Caddy/HTTPS, live MobileWeb account cache, round-trip Draft trên SPA, thiết bị thật, deployment hoặc quyền Sales thật. Không phê duyệt rollout.
 
-**Tiếp theo:** xác nhận Main CI tại merge commit trước khi ghi CLOSED. MW-01B triển khai session/read integration trên cùng origin, giữ mutation thật khóa cho đến MW-01C. Không cần replay lịch sử backend nếu impact plan không yêu cầu.
+Bằng chứng client đọc cùng origin nằm trong [hồ sơ MW-01B](MW-01B.md).

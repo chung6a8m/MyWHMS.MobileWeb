@@ -14,9 +14,9 @@ export function useOrder(id: string, { enabled = true, compare = false } = {}) {
   return useQuery({
     queryKey: [...scope, compare ? 'compare-order' : 'order', id],
     enabled,
-    queryFn: ({ signal }) => guardedRead(session, generation, () => {
+    queryFn: ({ signal }) => guardedRead(session, generation, context => {
       if (!isInt64(id)) throw new GatewayError('NotFound')
-      return gateway.retrieveOrder(id, signal)
+      return gateway.retrieveOrder(id, signal, context)
     }),
   })
 }

@@ -2,7 +2,7 @@
 
 ## Phạm vi
 
-Thiết kế cần triển khai, chưa phải tính năng MobileWeb đã kiểm chứng. Baseline backend: **`4609ccafcf424718c17a11169769c552f1392ed1`**, đối chiếu [WHMS-UX-01][ux], [Startup][startup], [SessionRequestFilter][filter] và [SessionStatus][status]. Native MVC đã có session manager riêng; SPA phải triển khai adapter/state machine độc lập và kiểm chứng tương đương trong phạm vi màn mẫu.
+MW-01B triển khai state machine phiên cho đọc dữ liệu và xem trước đơn trong SPA. Ghi thật và xử lý kết quả ghi thuộc MW-01C. Baseline backend là `4609ccafcf424718c17a11169769c552f1392ed1`, với `mobile-v1` tại merge `a4e97dcfbf9cece6e669bac209683628fe7c45a2`. [Hồ sơ MW-01B](../acceptance/MW-01B.md) · [WHMS-UX-01][ux] · [Startup][startup].
 
 Màn mẫu giữ nội dung chưa lưu trong **bộ nhớ tab**. Draft đã được backend xác nhận lưu có thể mở lại từ server. Reload, đóng tab hoặc hệ điều hành thu hồi tab kết thúc bảo toàn dữ liệu chưa lưu; UI phải nói rõ. IndexedDB, service worker và đồng bộ offline thuộc MW-03, không được ngầm đưa vào MVP.
 

@@ -3,6 +3,7 @@ import { Button } from 'antd-mobile'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMobile, useQueryScope, useSession } from '../../app/gateway-context'
 import type { Page, Search } from '../../shared/api/contracts'
+import type { MobileBootstrapV1 } from '../../shared/api/contracts'
 import { useMessages } from '../../shared/i18n/messages'
 import { Pagination } from '../../shared/ui/Pagination'
 import { ReadState } from '../../shared/ui/ReadState'
@@ -12,7 +13,7 @@ export function LookupPicker<T extends { Id: number; Name: string }>({
   kind, warehouseId, search, onSelect, describe,
 }: {
   kind: 'customer' | 'product'; warehouseId: number | null
-  search: (query: Search, signal: AbortSignal) => Promise<Page<T>>
+  search: (query: Search, signal: AbortSignal, context: MobileBootstrapV1) => Promise<Page<T>>
   onSelect: (item: T) => void; describe?: (item: T) => string
 }) {
   const t = useMessages()
@@ -27,7 +28,7 @@ export function LookupPicker<T extends { Id: number; Name: string }>({
   const queryKey = [...scope, kind, text, skip]
   const result = useQuery({
     queryKey,
-    queryFn: ({ signal }) => guardedRead(session, generation, () => search({ text, skip, take }, signal)),
+    queryFn: ({ signal }) => guardedRead(session, generation, context => search({ text, skip, take }, signal, context)),
   })
   const label = kind === 'customer' ? t.searchCustomer : t.searchProduct
   function select(id: number) {

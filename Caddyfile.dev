@@ -1,0 +1,18 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+{$MW_DEV_ORIGIN:http://127.0.0.1:8080} {
+	bind 127.0.0.1
+
+	@mobile path /m /m/*
+	handle @mobile {
+		reverse_proxy 127.0.0.1:{$MW_DEV_VITE_PORT:5173}
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:{$MW_DEV_BACKEND_PORT:5000}
+	}
+}

@@ -1,0 +1,112 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mobileLoginUrl } from '../../src/features/session/login-url'
+import type { MobileBootstrapV1 } from '../../src/shared/api/contracts'
+import { liveGateway } from '../../src/shared/api/live-gateway'
+
+const context = {
+  SchemaVersion: 1, ApiContractVersion: 'mobile-v1', UserId: '42', Username: 'tester',
+  DisplayName: 'Test account', Permissions: ['Warehouse:View', 'MasterData:Read'],
+  Capabilities: { CanReadSalesDrafts: true, CanCreateSalesDraft: true, CanUpdateSalesDraft: true },
+  Warehouses: [{ Id: 7, Name: 'Test warehouse' }],
+  IssuedUtc: '2026-12-12T08:00:00.1234567+00:00', ExpiresUtc: '2026-12-12T08:30:00+00:00',
+} satisfies MobileBootstrapV1
+const search = { text: 'paper', skip: 6, take: 6 }
+const order = {
+  Id: '9007199254740993', Revision: '9223372036854775807', State: 1, Number: 'SO-001',
+  WarehouseId: 7, WarehouseName: 'Test warehouse', CustomerId: 3, CustomerName: 'Test customer',
+  OrderDate: '2026-12-12T00:00:00.000',
+}
+const data = (body: unknown, status = 200, headers?: HeadersInit) => Response.json(body, { status, headers })
+
+function stub(response: Response) {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response)
+  vi.stubGlobal('fetch', fetch)
+  return fetch
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  document.cookie = 'CSRF-TOKEN=; Max-Age=0; Path=/'
+})
+
+describe('mobile-v1 live transport (MyWHMS a4e97dcf contract fixtures)', () => {
+  it('checks bootstrap compatibility, sends the exact account and allows .NET UTC offsets', async () => {
+    const fetch = stub(data(context))
+    await expect(liveGateway.bootstrap(undefined, '42')).resolves.toEqual(context)
+    expect(fetch).toHaveBeenCalledWith('/Services/Mobile/V1/Bootstrap', expect.objectContaining({
+      method: 'GET', redirect: 'manual', cache: 'no-store', credentials: 'same-origin',
+      headers: new Headers({ Accept: 'application/json', 'X-MyWHMS-Account': '42' }),
+    }))
+    fetch.mockResolvedValueOnce(data({ ...context, SchemaVersion: 2 }))
+    await expect(liveGateway.bootstrap()).rejects.toMatchObject({ code: 'ContractMismatch' })
+    fetch.mockResolvedValueOnce(new Response('<html>login</html>', { headers: { 'Content-Type': 'text/html' } }))
+    await expect(liveGateway.bootstrap()).rejects.toMatchObject({ code: 'ContractMismatch' })
+  })
+
+  it.each([
+    [401, 'NotLoggedIn', undefined, 'NotLoggedIn'],
+    [401, 'NotLoggedIn', 'AccountInactive', 'AccountInactive'],
+    [409, 'AccountChanged', undefined, 'AccountChanged'],
+    [400, 'AccessDenied', undefined, 'AccessRevoked'],
+    [400, 'AntiforgeryRejected', undefined, 'AntiforgeryRejected'],
+  ] as const)('classifies HTTP %s / %s / %s', async (status, code, header, expected) => {
+    stub(data({ Error: { Code: code, Message: 'Do not expose raw messages' } }, status,
+      header ? { 'X-MyWHMS-Session-Error': header } : undefined))
+    await expect(liveGateway.bootstrap()).rejects.toMatchObject({ code: expected })
+  })
+
+  it('uses the qualified lookup projection, pagination and the current token on each POST', async () => {
+    const product = {
+      Id: 8, Number: 'P-1', Name: 'Paper', BaseUnitMeasureId: 1,
+      BaseUnitMeasureName: 'Each', UnitPriceText: '9999999999999.999999',
+    }
+    const fetch = stub(data({ Entities: [product], TotalCount: 8 }))
+    await expect(liveGateway.searchProducts(search, undefined, context))
+      .rejects.toMatchObject({ code: 'AntiforgeryRejected' })
+    expect(fetch).not.toHaveBeenCalled()
+    document.cookie = 'CSRF-TOKEN=current; Path=/'
+    await expect(liveGateway.searchProducts(search, undefined, context)).resolves.toEqual({
+      items: [{ ...product, Physical: true }], total: 8, skip: 6, take: 6,
+    })
+    const [path, init] = fetch.mock.calls[0]
+    expect(path).toBe('/Services/MasterData/Product/List')
+    expect(new Headers(init?.headers).get('X-CSRF-TOKEN')).toBe('current')
+    expect(new Headers(init?.headers).get('X-MyWHMS-Account')).toBe('42')
+    expect(JSON.parse(String(init?.body))).toEqual({
+      ContainsText: 'paper', Sort: ['Name', 'Id'], Skip: 6, Take: 6, ColumnSelection: 3,
+      IncludeColumns: ['Id', 'Number', 'Name', 'BaseUnitMeasureId', 'BaseUnitMeasureName', 'UnitPriceText'],
+      Criteria: [['Physical'], '=', true],
+    })
+    document.cookie = 'CSRF-TOKEN=rotated; Path=/'
+    fetch.mockResolvedValueOnce(data({ Entities: [], TotalCount: 0 }))
+    await liveGateway.searchCustomers(search, undefined, context)
+    expect(new Headers(fetch.mock.calls[1][1]?.headers).get('X-CSRF-TOKEN')).toBe('rotated')
+  })
+
+  it('preserves long document values, dates, decimals and absent totals and rejects a response outside warehouse scope', async () => {
+    document.cookie = 'CSRF-TOKEN=current; Path=/'
+    const line = {
+      LineId: '9007199254740997', ProductId: 8, ProductName: 'Paper', UnitMeasureId: 1, UnitName: 'Each',
+      Quantity: '0.125000', UnitPrice: '9999999999999.999999',
+    }
+    const payload = { Entity: order, Lines: [line], HasOpenDeliveries: false }
+    const fetch = stub(data(payload))
+    await expect(liveGateway.retrieveOrder(order.Id, undefined, context)).resolves.toMatchObject({
+      summary: { ...order, OrderDate: '2026-12-12' }, lines: [line], taxId: null,
+      totals: { Subtotal: null, TaxAmount: null, Total: null },
+    })
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ Id: order.Id })
+    fetch.mockResolvedValueOnce(data({ ...payload, Entity: { ...order, WarehouseId: 99 } }))
+    await expect(liveGateway.retrieveOrder(order.Id, undefined, context)).rejects.toMatchObject({ code: 'WarehouseScopeDenied' })
+    fetch.mockResolvedValueOnce(data({ ...payload, Entity: { ...order, Id: 9007199254740992 } }))
+    await expect(liveGateway.retrieveOrder(order.Id, undefined, context)).rejects.toMatchObject({ code: 'ContractMismatch' })
+  })
+
+  it('restricts native login return URLs to the mobile base', () => {
+    expect(mobileLoginUrl('/m/sales/orders/9007199254740993?lang=vi'))
+      .toBe('/Account/Login?returnUrl=%2Fm%2Fsales%2Forders%2F9007199254740993%3Flang%3Dvi')
+    for (const path of ['//outside.example/m/', '/m/../Account', 'https://outside.example/m/']) {
+      expect(mobileLoginUrl(path)).toBe('/Account/Login?returnUrl=%2Fm%2F')
+    }
+  })
+})
