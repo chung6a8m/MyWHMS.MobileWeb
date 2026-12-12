@@ -4,7 +4,7 @@ import { Button, Dialog, Toast } from 'antd-mobile'
 import { Link, useBlocker, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
-import { useMobile, useSession } from '../../app/gateway-context'
+import { useMobile, useQueryScope, useSession } from '../../app/gateway-context'
 import { calendarDate } from '../../shared/api/contracts'
 import type { OrderDetails, OrderLineView, ProductOption, SaveAck } from '../../shared/api/contracts'
 import { nextLineId } from '../../shared/api/decimal-input'
@@ -83,13 +83,16 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
   const { memory } = useMobile()
   const { context } = useSession()
   const queryClient = useQueryClient()
+  const detailKey = [...useQueryScope(), 'order', draftId]
   const navigate = useNavigate()
   const router = useRouter()
   const location = useRouterState({ select: value => value.location })
   const [panel, setPanel] = useState<DraftPanel | null>(null)
   const panelVisible = Boolean(panel && location.hash === 'panel')
   const focusTarget = useRef<HTMLElement | null>(null)
-  const panelOpen = useRef(false)
+  const wasPanelVisible = useRef(false)
+  const panelPushed = useRef(false)
+  const closingPanel = useRef(false)
   const allowLeave = useRef(false)
   const [notice, setNotice] = useState('')
   const [revision, setRevision] = useState(remembered?.revision ?? initial?.summary.Revision)
@@ -105,14 +108,30 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
   function saved(ack: SaveAck) {
     const values = getValues()
     const savedPayload = createPayload(values, initial && revision ? { Id: initial.summary.Id, Revision: revision } : undefined)
-    reset({
-      ...values,
-      lines: values.lines.map((line, index) => ({
-        ...line,
-        Quantity: savedPayload?.Lines[index].Quantity ?? line.Quantity,
-        UnitPrice: savedPayload?.Lines[index].UnitPrice ?? line.UnitPrice,
-      })),
-    })
+    const normalizedLines = values.lines.map((line, index) => ({
+      ...line,
+      Quantity: savedPayload?.Lines[index].Quantity ?? line.Quantity,
+      UnitPrice: savedPayload?.Lines[index].UnitPrice ?? line.UnitPrice,
+    }))
+    reset({ ...values, lines: normalizedLines })
+    const warehouse = context?.Warehouses.find(item => item.Id === values.warehouseId)
+    if (initial && warehouse && values.customer) {
+      // A slow Retrieve must not reopen the editor with the pre-ACK revision.
+      void queryClient.cancelQueries({ queryKey: detailKey, exact: true })
+      queryClient.setQueryData<OrderDetails>(detailKey, {
+        ...initial,
+        summary: {
+          ...initial.summary,
+          Revision: ack.Revision,
+          WarehouseId: warehouse.Id,
+          WarehouseName: warehouse.Name,
+          CustomerId: values.customer.Id,
+          CustomerName: values.customer.Name,
+          OrderDate: values.orderDate,
+        },
+        lines: normalizedLines,
+      })
+    }
     setRevision(ack.Revision)
     setDirty(false)
     memory.discard(userId, draftId)
@@ -128,7 +147,7 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
   const saving = state.status === 'saving'
   const unknown = state.status === 'outcomeUnknown'
   const conflict = state.status === 'rejected' && state.code === 'SalesOrderRevisionConflict'
-  const frozen = !canEdit || saving
+  const frozen = !canEdit || saving || unknown
 
   useEffect(() => subscribe({
     formState: { values: true },
@@ -139,10 +158,9 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
   }), [subscribe, memory, userId, draftId, revision])
 
   useEffect(() => {
-    if (!panelVisible && panelOpen.current) {
-      panelOpen.current = false
-      focusTarget.current?.focus()
-    }
+    closingPanel.current = false
+    if (!panelVisible && wasPanelVisible.current) focusTarget.current?.focus()
+    wasPanelVisible.current = panelVisible
   }, [panelVisible])
 
   useBlocker({
@@ -161,13 +179,16 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
 
   function openPanel(event: MouseEvent<HTMLElement>, next: DraftPanel) {
     focusTarget.current = event.currentTarget
-    panelOpen.current = true
     setPanel(next)
-    if (location.hash !== 'panel') router.history.push(location.pathname + location.searchStr + '#panel')
+    panelPushed.current = location.hash !== 'panel'
+    if (panelPushed.current) router.history.push(location.pathname + location.searchStr + '#panel')
   }
 
   function closePanel() {
-    if (location.hash === 'panel' && panelOpen.current) router.history.back()
+    if (!panelVisible || closingPanel.current) return
+    closingPanel.current = true
+    if (panelPushed.current) router.history.back()
+    else router.history.replace(location.pathname + location.searchStr)
   }
 
   function addProduct(product: ProductOption) {
@@ -203,6 +224,7 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
       setNotice(t.invalidLines)
       return
     }
+    memory.write(userId, draftId, { form, revision, highestLineId: highest.current })
     await save(payload)
   }
 
