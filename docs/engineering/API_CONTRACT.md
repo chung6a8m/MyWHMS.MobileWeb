@@ -6,6 +6,8 @@ Tài liệu thiết kế ngày 2026-12-12. Các endpoint ở mục 1 đã có t�
 
 Client gọi URL tương đối bắt đầu bằng `/Services/` hoặc `/Account/`, qua cùng origin. JSON dùng tên thuộc tính PascalCase đúng backend; không tự thêm wrapper `data`, chuyển toàn bộ ID thành số, hoặc đổi Sales request sang `SaveRequest.Entity`.
 
+MW-01D kiểm chứng cùng backend merge và contract `mobile-v1` qua Caddy phục vụ artifact tĩnh. Manifest của artifact ghi backend revision đích. Receipt ghi riêng cặp artifact và backend DLL thực sự chạy, gồm smoke Bootstrap, Create/Update/Retrieve và chặn ghi khi phiên bản không tương thích. [Hồ sơ MW-01D](../acceptance/MW-01D.md).
+
 ## 1. Hợp đồng đã có tại baseline
 
 | Endpoint | Request / response cần dùng | Quyền hoặc giới hạn |

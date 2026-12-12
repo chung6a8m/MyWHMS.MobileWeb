@@ -57,6 +57,7 @@ fieldset { padding: 0; margin: 0; min-inline-size: 0; border: 0; }
   border-radius: 9px;
 }
 .demo-banner span:first-child { font-weight: 700; }
+.release-notice { margin-bottom: 12px; padding: 10px; border-radius: 8px; background: #fff3d8; color: #654622; }
 .page-heading, .section-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
 .page-heading { margin: 0 0 16px; }
 .primary-link, .back-link {

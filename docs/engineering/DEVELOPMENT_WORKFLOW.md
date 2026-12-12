@@ -28,7 +28,7 @@ HTTPS qua Caddy cần cấu hình forwarded headers ở host. Trial manager hi�
 
 ## 4. Giao diện lệnh cần tạo theo increment
 
-Các lệnh npm dưới đây đã được tạo cho MW-01A.
+Các lệnh npm dưới đây phục vụ demo, tích hợp và thử bản build.
 
 | Lệnh | Đầu ra / điều kiện |
 |---|---|
@@ -42,8 +42,9 @@ Các lệnh npm dưới đây đã được tạo cho MW-01A.
 | `npm run test:e2e:live` | Chromium chạy live bundle qua Vite với response fixture để thử account switch và phản hồi đến muộn |
 | `npm run build:demo` | Artifact demo riêng `dist-demo`, có nhãn; không dùng làm release live |
 | `npm run build` | Artifact live trong `dist`; ghi version manifest, không chứa secret |
+| `npm run trial -- activate` và `npm run trial -- serve` | Kiểm tra artifact, chuyển release và chạy Caddy 2.11.2 foreground trên loopback |
 
-Chạy hai suite Chromium tuần tự để Vite dùng chung checkout. Xem [Caddy dev MW-01B](DEPLOYMENT.md#4-hai-profile-dev-trên-laptop) để ghép Vite với cổng backend thực tế. MW-01D bổ sung wrapper start/stop nếu nó giảm thao tác; wrapper phải quản lý đúng PID do nó tạo và không kill mọi tiến trình Node/dotnet/Caddy trên máy.
+Chạy hai suite Chromium tuần tự để Vite dùng chung checkout. Xem [Caddy dev MW-01B](DEPLOYMENT.md#4-hai-profile-dev-trên-laptop) để ghép Vite với cổng backend thực tế. Khởi động và dừng [Caddy trial](DEPLOYMENT.md#2-chạy-caddy-trial-trên-laptop) ở terminal riêng, giữ workspace MyWHMS khi mở lại.
 
 VS Code phù hợp để sửa frontend; Visual Studio hoặc CLI hiện có vẫn dùng cho backend. Đổi UI sử dụng HMR; chỉ build static khi kiểm chứng artifact. Browser mô phỏng viewport giúp vòng lặp nhanh; bàn phím, safe area và hành vi Back cần thêm thiết bị thật.
 

@@ -1,6 +1,6 @@
 # Màn mẫu bán hàng trên mobile web
 
-Ngày: 2026-12-12. **MW-01A và MW-01B đã OWNER_ACCEPTED / CLOSED** trong phạm vi demo và đọc dữ liệu thật qua Caddy dev với fixture tổng hợp. MW-01C đã **OWNER_ACCEPTED / CLOSED**, Main CI PASS, trong phạm vi ghi Draft thật qua Caddy dev và recovery trong tab với dữ liệu tổng hợp. Static artifact, stop/reopen, rollback và thiết bị thật thuộc MW-01D; production Sales policy chưa nghiệm thu. [MW-01A](../acceptance/MW-01A.md) · [MW-01B](../acceptance/MW-01B.md#closeout--2026-12-12) · [MW-01C](../acceptance/MW-01C.md).
+Ngày: 2026-12-12. **MW-01A và MW-01B đã OWNER_ACCEPTED / CLOSED** trong phạm vi demo và đọc dữ liệu thật qua Caddy dev với fixture tổng hợp. MW-01C đã **OWNER_ACCEPTED / CLOSED**, Main CI PASS, trong phạm vi ghi Draft thật qua Caddy dev và recovery trong tab với dữ liệu tổng hợp. MW-01D đã kiểm chứng artifact tĩnh, stop/reopen và rollback trên Windows loopback. Thiết bị thật và production Sales policy còn `NOT_VERIFIED`. [MW-01A](../acceptance/MW-01A.md) · [MW-01B](../acceptance/MW-01B.md#closeout--2026-12-12) · [MW-01C](../acceptance/MW-01C.md) · [MW-01D](../acceptance/MW-01D.md).
 
 Tài liệu này cụ thể hóa màn mẫu bằng React + TypeScript + Vite + Ant Design Mobile và TanStack Router/Query đã được Owner chọn. Các giới hạn MVP dưới đây là đề xuất triển khai để giữ increment nhỏ; không phải chính sách nghiệp vụ mới đã được Owner phê duyệt.
 

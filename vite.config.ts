@@ -6,6 +6,52 @@ import { defineConfig } from 'vite'
 import type { Connect, Plugin } from 'vite'
 
 const mobileBase = '/m/'
+const trialBackendRevision = 'a4e97dcfbf9cece6e669bac209683628fe7c45a2'
+const sha256 = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+
+function artifactManifest(demo: boolean): Plugin {
+  return {
+    name: 'mobile-build-manifest',
+    apply: 'build',
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const git = (args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim()
+        const index = bundle['index.html']
+        if (index?.type !== 'asset' || typeof index.source !== 'string' || !index.source.includes('</head>')) {
+          throw new Error('Cannot identify the mobile build HTML')
+        }
+        const fileHashes = () => Object.fromEntries(Object.keys(bundle).sort().map(name => {
+          const output = bundle[name]
+          if (name !== 'index.html' && !/^assets\/[\w-]+-[\w-]{8}\.(js|css)$/.test(name)) {
+            throw new Error(`Unexpected mobile build file: ${name}`)
+          }
+          return [name, sha256(output.type === 'chunk' ? output.code : output.source)]
+        }))
+        const identity = {
+          schemaVersion: 1,
+          clientRevision: git(['rev-parse', 'HEAD']),
+          dirty: Boolean(git(['status', '--porcelain'])),
+          lockSha256: sha256(readFileSync('package-lock.json')),
+          node: process.versions.node,
+          npm: process.env.npm_config_user_agent?.match(/^npm\/([^ ]+)/)?.[1] ?? null,
+          vite: JSON.parse(readFileSync('node_modules/vite/package.json', 'utf8')).version as string,
+          mode: demo ? 'mock' : 'live',
+          basePath: mobileBase,
+          apiContractVersion: 'mobile-v1',
+          targetBackendRevision: demo ? null : trialBackendRevision,
+        }
+        const buildId = sha256(JSON.stringify({ ...identity, files: fileHashes() }))
+        index.source = index.source.replace('</head>', `  <meta name="mywhms-build" content="${buildId}" />\n</head>`)
+        this.emitFile({
+          type: 'asset',
+          fileName: 'manifest.json',
+          source: JSON.stringify({ ...identity, buildId, files: fileHashes() }, null, 2) + '\n',
+        })
+      },
+    },
+  }
+}
 
 function mobileNavigation(): Plugin {
   const middleware: Connect.NextHandleFunction = (request, response, next) => {
@@ -43,36 +89,8 @@ export default defineConfig(({ mode }) => {
     appType: 'mpa',
     define: { 'import.meta.env.VITE_API_MODE': JSON.stringify(demo ? 'mock' : 'live') },
     server: { host: '127.0.0.1', port: 5173, strictPort: true },
-    build: { outDir: demo ? 'dist-demo' : 'dist' },
-    plugins: [
-      react(),
-      mobileNavigation(),
-      {
-        name: 'mobile-build-manifest',
-        apply: 'build',
-        generateBundle() {
-          const git = (args: string[]) =>
-            execFileSync('git', args, { encoding: 'utf8' }).trim()
-          const revision = git(['rev-parse', 'HEAD'])
-          const lockSha256 = createHash('sha256').update(readFileSync('package-lock.json')).digest('hex')
-          const artifact = {
-            clientRevision: revision,
-            dirty: Boolean(git(['status', '--porcelain'])),
-            lockSha256,
-            node: process.versions.node,
-            npm: process.env.npm_config_user_agent?.match(/^npm\/([^ ]+)/)?.[1] ?? null,
-            mode: demo ? 'mock' : 'live',
-            basePath: mobileBase,
-            apiContractVersion: 'mobile-v1',
-            verifiedBackendRevision: null,
-          }
-          this.emitFile({
-            type: 'asset',
-            fileName: 'manifest.json',
-            source: JSON.stringify(artifact, null, 2) + '\n',
-          })
-        },
-      },
-    ],
+    publicDir: false,
+    build: { outDir: demo ? 'dist-demo' : 'dist', sourcemap: false },
+    plugins: [react(), mobileNavigation(), artifactManifest(demo)],
   }
 })

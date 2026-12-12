@@ -1,6 +1,6 @@
 # Acceptance matrix — MyWHMS.MobileWeb
 
-Ngày: 2026-12-12. Ma trận theo dõi gate đầy đủ của mẫu tích hợp, không chuyển cả gate thành PASS khi mới hoàn thành một phần. Xem phạm vi từng increment trong [MW-01A](MW-01A.md), [MW-BE-01](MW-BE-01.md), [MW-01B](MW-01B.md#closeout--2026-12-12) và [MW-01C](MW-01C.md).
+Ngày: 2026-12-12. Ma trận theo dõi gate đầy đủ của mẫu tích hợp. Xem phạm vi từng increment trong [MW-01A](MW-01A.md), [MW-BE-01](MW-BE-01.md), [MW-01B](MW-01B.md#closeout--2026-12-12), [MW-01C](MW-01C.md) và [MW-01D](MW-01D.md).
 
 Phạm vi sản phẩm: [màn mẫu bán hàng](../product/MOBILE_SALES_MVP.md). Hợp đồng liên quan: [API](../engineering/API_CONTRACT.md), [session và drafts](../engineering/SESSION_AND_DRAFTS.md). Backend tham chiếu: `4609ccafcf424718c17a11169769c552f1392ed1`; phải ghi SHA backend thực tế khi chạy.
 
@@ -45,7 +45,7 @@ Các ca dưới đây bổ sung tiêu chí cho gate, không yêu cầu chạy m�
 | MW-BE-01 | **OWNER_ACCEPTED / MERGED**, LOCAL_VERIFIED cho backend trial, PR CI và Main CI VERIFIED. Có bằng chứng backend cho một phần G03/G04/G05/G10. [Receipt](MW-BE-01.md). |
 | MW-01B | **OWNER_ACCEPTED / CLOSED**; LOCAL_VERIFIED cho profile Caddy dev/read integration và CI_VERIFIED cho frontend (PR/Main). G02/G03/G04/G05/G10 trong phạm vi đọc; 14/14 ca runtime tổng hợp, F03-01/F03-02 VERIFIED FIXED. [Closeout](MW-01B.md#closeout--2026-12-12). Ghi thật, static artifact, thiết bị thật và production Sales policy chưa được nghiệm thu. |
 | MW-01C | **OWNER_ACCEPTED / CLOSED**; LOCAL_VERIFIED cho 10/10 ca real integration Caddy dev và CI_VERIFIED (PR/Main) cho frontend; F04-01/F04-02 VERIFIED FIXED, 5/5 live fixture sau fix. Chỉ nghiệm thu phần áp dụng của G03/G04/G05/G06/G07/G10. Real integration và fixture regression giữ SHA riêng. Static artifact, stop/reopen, rollback, thiết bị thật và production Sales policy còn NOT_VERIFIED. [Closeout](MW-01C.md#closeout--2026-12-12). |
-| MW-01D | Bản build qua Caddy, laptop/thiết bị và release: G02/G08/G09; smoke lại G03/G06/G07 trên artifact bàn giao. |
+| MW-01D | **LOCAL_VERIFIED** cho G02/G09 trên Caddy tĩnh Windows loopback và phần Chromium 360/390 của G08. Smoke G03/G04/G06/G07 qua artifact, gồm `MW-PERSIST-01`, có provenance ở [receipt](MW-01D.md). Thiết bị thật, trust trên thiết bị, target host và Owner acceptance còn `NOT_VERIFIED`. |
 | MW-02 / MW-03 | Confirm và durable drafts/PWA là increment sau; phải bổ sung acceptance trước triển khai. |
 
 MW-G10 áp dụng cho mọi increment; evidence mock, local, CI, thiết bị và target host vẫn giữ nhãn riêng.

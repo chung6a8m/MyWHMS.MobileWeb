@@ -1,6 +1,6 @@
 # Roadmap MyWHMS.MobileWeb
 
-Baseline hồ sơ **2026-12-12**. Backend khảo sát tại `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc. MW-01A đã **OWNER_ACCEPTED / CLOSED** trong phạm vi demo, MW-BE-01 đã **MERGED / MAIN CI VERIFIED**. MW-01B đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi tích hợp đọc qua Caddy dev. MW-01C đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi ghi Draft thật qua Caddy dev và recovery trong tab. Tiếp theo là MW-01D. [Hồ sơ MW-01A](../acceptance/MW-01A.md) · [Hồ sơ MW-01B](../acceptance/MW-01B.md) · [Hồ sơ MW-01C](../acceptance/MW-01C.md).
+Baseline hồ sơ **2026-12-12**. Backend khảo sát tại `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc. MW-01A đã **OWNER_ACCEPTED / CLOSED** trong phạm vi demo, MW-BE-01 đã **MERGED / MAIN CI VERIFIED**. MW-01B và MW-01C đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi đọc, ghi Draft qua Caddy dev và recovery trong tab. MW-01D đã **LOCAL_VERIFIED** trong phạm vi Caddy tĩnh trên Windows loopback. [Hồ sơ MW-01A](../acceptance/MW-01A.md) · [Hồ sơ MW-01B](../acceptance/MW-01B.md) · [Hồ sơ MW-01C](../acceptance/MW-01C.md) · [Hồ sơ MW-01D](../acceptance/MW-01D.md).
 
 ## Mục tiêu sử dụng đầu tiên
 
@@ -13,7 +13,7 @@ Trên browser mobile, tài khoản thử có quyền phù hợp mở `/m/`, đă
 | **MW-BE-01** (OWNER_ACCEPTED / MERGED / MAIN CI VERIFIED) | Backend companion: bootstrap JSON versioned, lookup/projection và permission mapping đã xác định; tài liệu backend đồng bộ | MW-00; PR riêng trong MyWHMS | MW-G03/G04/G05, regression backend liên quan |
 | **MW-01B** (CLOSED, Main CI PASS) | Client đăng nhập, bootstrap và tra cứu dữ liệu thật qua cùng origin; Caddy dev profile | MW-01A + MW-BE-01 | MW-G02/G03/G04/G05, account cache |
 | **MW-01C** (CLOSED, Main CI PASS) | Create/Update/Retrieve Draft thật, xử lý xung đột phiên bản, chưa rõ kết quả lưu và hết phiên | MW-01B | MW-G04/G05/G06/G07 và phần phiên ghi của G03 |
-| **MW-01D** (NEXT) | Static artifact, Caddy trial, release/rollback, stop/reopen, browser/thiết bị thật và hồ sơ mẫu hoàn chỉnh | MW-01C | MW-G02/G08/G09/G10; tổng hợp mọi gate áp dụng |
+| **MW-01D** (LOCAL_VERIFIED) | Static artifact, Caddy trial, release/rollback và stop/reopen đã kiểm chứng trên laptop. Thiết bị thật và Owner acceptance còn chờ. | MW-01C | MW-G02/G08/G09/G10 cùng smoke tích hợp |
 | **MW-02** | Mở rộng nghiệp vụ Sales đã được chọn: có thể gồm Confirm/cancel/close và quyền Sales riêng | Sau mẫu; cần chốt phạm vi nghiệp vụ | Gate hiện hữu + reservation/concurrency/security tương ứng |
 | **MW-03** | Khôi phục nháp bền/PWA hoặc tính năng field sales nếu có yêu cầu | Sau mẫu; cần contract dữ liệu offline | Storage/account lifecycle, migration, synchronization tương ứng |
 
@@ -60,9 +60,9 @@ Client gửi Create/Update theo DTO phẳng, khóa editor khi đang lưu và gi�
 
 ## MW-01D — bản build và closeout mẫu
 
-Tạo file Caddy/manifest/launcher cần thiết, validate bằng binary đã pin rồi chạy routing matrix. Thử HTTP loopback theo đúng phạm vi; thử HTTPS/device riêng. Chứng minh deep links, API errors không thành HTML, asset retention khi đổi release, rollback tương thích backend và không tự reload form đang sửa. Kiểm chứng laptop stop/reopen cùng dữ liệu, browser emulation và thiết bị được chọn, ghi rõ phần chưa có thiết bị để thử.
+Đã bàn giao Caddyfile trial, manifest có checksum từng file và launcher activate/serve. Caddy 2.11.2 đã validate và chạy routing matrix HTTP/HTTPS loopback. Đổi release vẫn tải được lazy chunk của tab cũ và giữ input qua rollback. Sau khi dừng/mở lại Caddy và MyWHMS trên cùng LocalDB, Draft đã lưu được Retrieve chính xác. Chromium đã chạy 360 và 390 CSS px. [Kết quả và định danh artifact](../acceptance/MW-01D.md).
 
-Tổng hợp receipt theo [acceptance](../acceptance/ACCEPTANCE_MATRIX.md); giữ các SHA đã thực thi riêng với final reviewed/merged SHA. Owner acceptance và lệnh đưa vào sử dụng thật là bước riêng; local sample closeout không tự thành production readiness.
+Thiết bị Android Chrome/iOS Safari, trust trên thiết bị, target host và Owner acceptance còn chờ. Receipt giữ riêng SHA đã thực thi và SHA được review/merge. Quyết định đưa vào sử dụng thật thuộc phạm vi Owner riêng. [Acceptance](../acceptance/ACCEPTANCE_MATRIX.md) · [Ca thiết bị](../../tests/integration/mw-01d/README.md#kiểm-tra-thiết-bị-thật).
 
 ## Nguyên tắc giao việc
 
