@@ -72,7 +72,7 @@ const detail = id => '/m/sales/orders/' + id
 async function pick(button, search, query, option) {
   await page.getByRole('button', { name: button, exact: true }).click()
   if (search) await page.getByRole('searchbox', { name: search }).fill(query)
-  await page.getByRole('button', { name: option }).click()
+  await page.getByRole('dialog').getByRole('button', { name: option }).click()
 }
 async function fillDraft() {
   await pick('Chọn kho', null, null, name('Warehouse A'))
@@ -86,6 +86,7 @@ async function quantity(value, line = 0) {
   await page.getByRole('button', { name: 'Đóng bảng' }).click()
 }
 const retrieve = async id => ok(await service('Retrieve', { Id: id }))
+const refreshSession = () => page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event('online')))
 const writes = []
 const pageErrors = []
 page.on('request', req => {
@@ -233,18 +234,18 @@ try {
   await setPermissions(accounts[1], permissions.filter(permission => permission !== 'Warehouse:Create'))
   const revoked = await service('Create', expected)
   assert.equal((await revoked.json()).Error.Code, 'AccessDenied')
-  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await refreshSession()
   await expect(save).toHaveCount(0)
   await expect(page.getByText(name('Customer'), { exact: true })).toHaveCount(0)
   await setPermissions(accounts[1], permissions)
-  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await refreshSession()
   await expect(page.getByRole('button', { name: name('Customer') })).toBeVisible()
   await admin('WarehouseSecurity/UserWarehouseGrant/Delete', { EntityId: grant })
-  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await refreshSession()
   await expect(page.getByRole('alert')).toHaveText('Kho này nằm ngoài phạm vi tài khoản.')
   await expect(save).toHaveCount(0)
   await create('WarehouseSecurity/UserWarehouseGrant', { UserId: accounts[1], WarehouseId: warehouse })
-  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await refreshSession()
   await expect(save).toBeEnabled()
   record('MW01C-G05', 'Server rejects write outside scope or without permission/CSRF; editor hides input after revocation', {
     outsideWarehouse: denied.status(), invalidCsrf: csrf.status(), revokedCreate: revoked.status(), scopeLocked: true,
@@ -292,7 +293,7 @@ try {
   assert.notEqual(lostAck.Id, ack.Id)
   const committed = await retrieve(lostAck.Id)
   assert.equal(committed.Entity.Id, lostAck.Id)
-  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await refreshSession()
   await expect(page.getByRole('alert')).toContainText('Chưa rõ kết quả lưu')
   await expect(save).toBeDisabled()
   assert.equal(writes.length, beforeRecovery + 1)
