@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { cp, readFile, unlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { release } from 'node:os'
-import { join, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { createInterface } from 'node:readline'
 import { setTimeout } from 'node:timers/promises'
@@ -15,18 +15,27 @@ import { chromium, expect, request } from '@playwright/test'
 
 const exec = promisify(execFile)
 const input = createInterface({ input: process.stdin })
-const { passwords, accounts, sqlVersion, runtimeVersion, hostPid } = JSON.parse((await once(input, 'line'))[0])
+const { passwords, accounts, sqlVersion, runtimeVersion, hostPid, backendAssemblyPath, backendAssemblySha256 } =
+  JSON.parse((await once(input, 'line'))[0])
 const env = process.env
 const repo = fileURLToPath(new URL('../../..', import.meta.url))
 const root = resolve(env.MW01D_TRIAL_ROOT)
+const reviewSmoke = env.MW01D_REVIEW_SMOKE === '1'
+const backendPublish = resolve(env.MW01D_BACKEND_PUBLISH)
+const selectedAssembly = join(backendPublish, 'MyWHMS.Web.dll')
+const npmCli = resolve(env.MW01D_NPM_CLI)
+const npmVersion = execFileSync(process.execPath, [npmCli, '--version'], { encoding: 'utf8' }).trim()
+assert.equal(npmVersion, '11.21.3')
 const https = 'https://127.0.0.1:18443'
 const http = 'http://127.0.0.1:18080'
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 const backendManifest = await readFile(env.MW01B_BACKEND_MANIFEST)
 const backend = JSON.parse(backendManifest)
-const dll = sha256(await readFile('MyWHMS.Web.dll'))
+const dll = backend.files.find(file => file.path === 'MyWHMS.Web.dll').sha256.toLowerCase()
 assert.equal(backend.head, 'a4e97dcfbf9cece6e669bac209683628fe7c45a2')
-assert.equal(dll, backend.files.find(file => file.path === 'MyWHMS.Web.dll').sha256.toLowerCase())
+assert(isAbsolute(backendAssemblyPath), 'The managed host must report the loaded assembly location')
+assert.equal(backendAssemblySha256, dll, 'Loaded assembly hash differs from the qualified publish')
+assert.equal(sha256(await readFile(selectedAssembly)), dll, 'Selected backend assembly hash differs from the qualified publish')
 const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim()
 assert.equal(git('status', '--porcelain'), '', 'Run from a clean client checkout')
 
@@ -56,7 +65,13 @@ const builds = [previous, candidate].map(({ clientRevision, buildId, manifestSha
   clientRevision, buildId, manifestSha256, indexSha256: files['index.html'],
 }))
 const result = {
-  timestampUtc: new Date().toISOString(), backendRevision: backend.head, backendDllSha256: dll,
+  timestampUtc: new Date().toISOString(), clientTestedSha: candidate.clientRevision,
+  selection: reviewSmoke ? 'F05-01/F05-02 launcher, release and restart smoke' : 'full MW-01D',
+  backendRevision: backend.head, backendDllSha256: dll,
+  initialLoadedAssembly: {
+    pathRelativeToCheckout: relative(repo, backendAssemblyPath).replaceAll('\\', '/'),
+    sha256: backendAssemblySha256, pid: hostPid,
+  },
   backendManifestSha256: sha256(backendManifest), clientLockSha256: candidate.lockSha256,
   node: candidate.node, npm: candidate.npm, vite: candidate.vite, os: process.platform + ' ' + release(),
   runtimeVersion, sqlVersion, caddy: caddyVersion, browser: `Chromium ${browser.version()}`, viewport,
@@ -70,11 +85,11 @@ function record(id, expected, observed) {
   process.stdout.write(`PASS ${id}\n`)
 }
 
-const children = new Set()
-function start(executable, args, options = {}) {
+const children = new Map()
+function start(executable, args, options = {}, tree = false) {
   const child = spawn(executable, args, { stdio: 'ignore', windowsHide: true, ...options })
   child.on('error', error => process.stderr.write(`${error.message}\n`))
-  children.add(child)
+  children.set(child, tree)
   child.once('exit', () => children.delete(child))
   return child
 }
@@ -82,7 +97,9 @@ function start(executable, args, options = {}) {
 async function stop(child) {
   if (child.exitCode !== null || child.signalCode !== null || !child.pid) return
   const exited = once(child, 'exit')
-  child.kill()
+  if (children.get(child)) {
+    await exec('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'])
+  } else child.kill()
   await exited
 }
 
@@ -96,15 +113,20 @@ async function waitForStatus(client, url, status, child) {
   throw new Error(`Timed out waiting for HTTP ${status} from ${url}`)
 }
 
-async function caddy(origin, backendPort = 5181) {
-  const caddyEnv = { ...env, MW_TRIAL_ROOT: root.replaceAll('\\', '/'), MW_TRIAL_ORIGIN: origin, MW_TRIAL_BACKEND_PORT: String(backendPort) }
-  const args = ['--config', join(repo, 'Caddyfile.trial'), '--adapter', 'caddyfile']
-  await exec(env.MW01B_CADDY, ['validate', ...args], { env: caddyEnv })
-  return start(env.MW01B_CADDY, ['run', ...args], { env: caddyEnv })
+function serveArgs(origin, backendPort = 5181, publish = backendPublish) {
+  return [npmCli, 'run', 'trial', '--', 'serve', env.MW01B_CADDY, root, origin,
+    String(backendPort), publish, env.MW01B_BACKEND_MANIFEST]
 }
 
-const activate = (directory, provenance = env.MW01B_BACKEND_MANIFEST) => exec(process.execPath,
-  [join(repo, 'scripts/trial.mjs'), 'activate', directory, root, provenance], { cwd: repo })
+const serve = (origin, backendPort) => start(process.execPath, serveArgs(origin, backendPort), { cwd: repo, stdio: ['ignore', 'ignore', 'inherit'] }, true)
+const activate = (directory, provenance = env.MW01B_BACKEND_MANIFEST, publish = backendPublish) => exec(process.execPath,
+  [join(repo, 'scripts/trial.mjs'), 'activate', directory, root, publish, provenance], { cwd: repo })
+
+async function assertBackendListener(pid) {
+  const { stdout } = await exec('netstat.exe', ['-ano', '-p', 'tcp'])
+  const listener = /^\s*TCP\s+127\.0\.0\.1:5181\s+0\.0\.0\.0:0\s+LISTENING\s+(\d+)\s*$/m.exec(stdout)
+  assert.equal(Number(listener?.[1]), pid, 'The verified backend process must own port 5181')
+}
 const bootstrap = '/Services/Mobile/V1/Bootstrap'
 const draft = '/m/sales/orders/new'
 const detail = id => `/m/sales/orders/${id}`
@@ -158,9 +180,17 @@ const checkBuild = async (client, build) => {
 }
 
 try {
+  await assertBackendListener(hostPid)
   await activate(previous.directory)
-  let secureCaddy = await caddy(https)
-  const plainCaddy = await caddy(http)
+  const wrongPublish = join(root, 'mismatched-backend')
+  await mkdir(wrongPublish)
+  await writeFile(join(wrongPublish, 'MyWHMS.Web.dll'), 'different bytes from a different publish')
+  await assert.rejects(exec(process.execPath, serveArgs(https, 5181, wrongPublish), { cwd: repo }), /Backend publish checksum differs: MyWHMS.Web.dll/)
+  await assert.rejects(adminClient.get('/m/index.html', { timeout: 1500 }), /ECONNREFUSED/)
+  record('MW01D-REJECT-SERVE', 'Public serve rejects a mismatched backend folder before binding the trial origin', { listenerStarted: false })
+
+  let secureCaddy = serve(https)
+  const plainCaddy = serve(http)
   for (const [origin, child] of [[http, plainCaddy], [https, secureCaddy]]) {
     const client = await request.newContext({ baseURL: origin, ignoreHTTPSErrors: true })
     try {
@@ -204,22 +234,24 @@ try {
     } finally { await client.dispose() }
   }
 
-  const forbiddenServer = createServer((_request, reply) => {
-    reply.writeHead(403, { 'Content-Type': 'application/json', 'X-MyWHMS-Session-Error': 'AccessRevoked' })
-    reply.end('{"Error":{"Code":"AccessRevoked"}}')
-  })
-  try {
-    forbiddenServer.listen(0, '127.0.0.1')
-    await once(forbiddenServer, 'listening')
-    const origin = 'http://127.0.0.1:18081'
-    const proxy = await caddy(origin, forbiddenServer.address().port)
-    await waitForStatus(adminClient, origin + '/m/index.html', 200, proxy)
-    const denied = await adminClient.get(origin + bootstrap, { headers: { Accept: 'text/html' } })
-    await json(denied, 403, 'AccessRevoked')
-    assert.equal(denied.headers()['x-mywhms-session-error'], 'AccessRevoked')
-    await stop(proxy)
-    record('MW01D-PROXY-403', 'Preserve a JSON 403 and session header through Caddy', { status: 403, upstream: 'HTTP fixture' })
-  } finally { forbiddenServer.close() }
+  if (!reviewSmoke) {
+    const forbiddenServer = createServer((_request, reply) => {
+      reply.writeHead(403, { 'Content-Type': 'application/json', 'X-MyWHMS-Session-Error': 'AccessRevoked' })
+      reply.end('{"Error":{"Code":"AccessRevoked"}}')
+    })
+    try {
+      forbiddenServer.listen(0, '127.0.0.1')
+      await once(forbiddenServer, 'listening')
+      const origin = 'http://127.0.0.1:18081'
+      const proxy = serve(origin, forbiddenServer.address().port)
+      await waitForStatus(adminClient, origin + '/m/index.html', 200, proxy)
+      const denied = await adminClient.get(origin + bootstrap, { headers: { Accept: 'text/html' } })
+      await json(denied, 403, 'AccessRevoked')
+      assert.equal(denied.headers()['x-mywhms-session-error'], 'AccessRevoked')
+      await stop(proxy)
+      record('MW01D-PROXY-403', 'Preserve a JSON 403 and session header through Caddy', { status: 403, upstream: 'HTTP fixture' })
+    } finally { forbiddenServer.close() }
+  }
 
   await adminClient.get('/Account/SessionStatus?refreshToken=true')
   await json(await post(adminClient, '/Account/Login', { Username: 'admin', Password: passwords[0] }, accounts[0]))
@@ -313,8 +345,18 @@ try {
   page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigations += 1 })
 
   const rejected = join(root, 'wrong-backend.json')
-  await writeFile(rejected, JSON.stringify({ schemaVersion: 2, head: '0'.repeat(40) }))
+  const wrongRevision = '0'.repeat(40)
+  await writeFile(rejected, JSON.stringify({ ...backend, head: wrongRevision, buildContext: {
+    ...backend.buildContext, inputs: { ...backend.buildContext.inputs, sourceSha: wrongRevision },
+  } }))
   await assert.rejects(activate(candidate.directory, rejected), /incompatible/)
+  await checkBuild(context.request, previous)
+  const incomplete = join(root, 'incomplete-provenance.json')
+  await writeFile(incomplete, JSON.stringify({ ...backend, files: backend.files.filter(file => file.path !== 'MyWHMS.Web.dll') }))
+  await assert.rejects(activate(candidate.directory, incomplete), /Backend publish inventory is missing/)
+  await checkBuild(context.request, previous)
+  await assert.rejects(activate(candidate.directory, env.MW01B_BACKEND_MANIFEST, wrongPublish), /Backend publish checksum differs: MyWHMS.Web.dll/)
+  await checkBuild(context.request, previous)
   const corrupted = join(root, 'corrupted-artifact')
   await cp(candidate.directory, corrupted, { recursive: true })
   await writeFile(join(corrupted, 'index.html'), 'bad artifact')
@@ -327,7 +369,9 @@ try {
     assert.equal(await readFile(collision, 'utf8'), 'foreign bytes')
     await checkBuild(context.request, previous)
   } finally { await unlink(collision) }
-  record('MW01D-REJECT-ARTIFACT', 'Incompatible backend, bad checksum and conflicting immutable asset leave old HTML active', { rejected: 3 })
+  record('MW01D-REJECT-ARTIFACT', 'Every rejected activation leaves the old HTML active', { rejected: [
+    'incompatible revision', 'missing assembly inventory entry', 'different selected DLL', 'bad frontend checksum', 'immutable asset collision',
+  ] })
 
   await activate(candidate.directory)
   await checkBuild(context.request, candidate)
@@ -358,20 +402,22 @@ try {
     { oldChunk, oldChunkRequests, automaticNavigations: navigations, writesWhileSwitching: writes.length - 2, rollback: previous.buildId })
 
   await activate(join(root, 'releases', candidate.buildId))
-  const incompatible = await context.newPage()
-  let writesOnMismatch = 0
-  incompatible.on('request', req => { if (/\/SalesOrder\/(Create|Update)$/.test(req.url())) writesOnMismatch += 1 })
-  await incompatible.route('**' + bootstrap, async route => {
-    const response = await route.fetch()
-    await route.fulfill({ response, json: { ...(await response.json()), ApiContractVersion: 'future' } })
-  })
-  await incompatible.goto(draft)
-  await expect(incompatible.getByRole('heading', { name: 'Phiên bản API chưa tương thích' })).toBeVisible()
-  await expect(save(incompatible)).toHaveCount(0)
-  assert.equal(writesOnMismatch, 0)
-  await incompatible.close()
-  record('MW01D-CONTRACT-MISMATCH', 'An incompatible Bootstrap locks the static editor',
-    { input: 'Playwright response fixture over real Bootstrap', writes: writesOnMismatch })
+  if (!reviewSmoke) {
+    const incompatible = await context.newPage()
+    let writesOnMismatch = 0
+    incompatible.on('request', req => { if (/\/SalesOrder\/(Create|Update)$/.test(req.url())) writesOnMismatch += 1 })
+    await incompatible.route('**' + bootstrap, async route => {
+      const response = await route.fetch()
+      await route.fulfill({ response, json: { ...(await response.json()), ApiContractVersion: 'future' } })
+    })
+    await incompatible.goto(draft)
+    await expect(incompatible.getByRole('heading', { name: 'Phiên bản API chưa tương thích' })).toBeVisible()
+    await expect(save(incompatible)).toHaveCount(0)
+    assert.equal(writesOnMismatch, 0)
+    await incompatible.close()
+    record('MW01D-CONTRACT-MISMATCH', 'An incompatible Bootstrap locks the static editor',
+      { input: 'Playwright response fixture over real Bootstrap', writes: writesOnMismatch })
+  }
 
   const stopped = once(input, 'line')
   process.stdout.write('stop-host\n')
@@ -380,69 +426,79 @@ try {
   assert.equal(unavailable.status(), 502)
   assert.doesNotMatch(await unavailable.text(), /mywhms-build/)
   await checkBuild(context.request, candidate)
+  const initialServePid = secureCaddy.pid
   await stop(secureCaddy)
   await stop(plainCaddy)
-  const restarted = start('dotnet', ['MyWHMS.Web.dll', '--urls', 'http://127.0.0.1:5181',
+  await assert.rejects(adminClient.get('/m/index.html', { timeout: 1500 }), /ECONNREFUSED/)
+  const restartedDllSha256 = sha256(await readFile(selectedAssembly))
+  assert.equal(restartedDllSha256, dll)
+  const restarted = start('dotnet', [selectedAssembly, '--urls', 'http://127.0.0.1:5181',
     '--environment', 'Production', '--Data:Default:ConnectionString', env.MW01B_SQL,
     '--Data:Default:ProviderName', 'Microsoft.Data.SqlClient', '--DataProtection:FolderPath', env.MW01B_KEYS,
     '--BackgroundJobs:Enabled', 'false', '--Logging:LogLevel:Default', 'Warning',
-    '--UseForwardedHeaders', 'True', '--AccountRateLimit:PermitLimit', '64'])
+    '--UseForwardedHeaders', 'True', '--AccountRateLimit:PermitLimit', '64'], { cwd: backendPublish })
   assert.notEqual(restarted.pid, hostPid)
-  secureCaddy = await caddy(https)
+  secureCaddy = serve(https)
+  assert.notEqual(secureCaddy.pid, initialServePid)
   const reopened = await browser.newContext({ baseURL: https, ignoreHTTPSErrors: true, viewport, hasTouch: true })
   await waitForStatus(reopened.request, bootstrap, 401, restarted)
+  await assertBackendListener(restarted.pid)
   const reopenPage = await reopened.newPage()
   await nativeLogin(reopenPage, detail(createAck.Id))
   await expect(marker(reopenPage)).toHaveAttribute('content', candidate.buildId)
   await expect(reopenPage.getByText('2.125001', { exact: true })).toBeVisible()
   await expect(reopenPage.getByText('3,250001', { exact: true })).toHaveCount(0)
   assert.deepEqual(await retrieve(reopened.request), saved)
-  record('MW-PERSIST-01', 'Restart Caddy and run the same published backend in a new process, log in and Retrieve without reseeding',
+  record('MW-PERSIST-01', 'Stop and reopen the public serve command and the verified published backend, log in and Retrieve without reseeding',
     { initialBackendPid: hostPid, reopenedBackendPid: restarted.pid, backendDownStatus: 502,
+      initialServePid, reopenedServePid: secureCaddy.pid, serveCommand: 'npm run trial -- serve',
+      reopenedAssembly: { pathRelativeToCheckout: relative(repo, selectedAssembly).replaceAll('\\', '/'), sha256: restartedDllSha256, listenerPid: restarted.pid },
       exactRetrieve: true, id: updateAck.Id, revision: updateAck.Revision, unsavedValueInNewTab: false })
 
-  await reopenPage.getByRole('button', { name: 'Sửa ' + name('Paper') }).first().click()
-  await reopenPage.getByLabel('Số lượng').fill('4,000001')
-  await reopenPage.getByRole('button', { name: 'Đóng bảng' }).click()
-  const savedAgain = reopenPage.waitForResponse(response => response.url().endsWith(sales + 'Update'))
-  await save(reopenPage).click()
-  const candidateAck = await json(await savedAgain)
-  assert.deepEqual(candidateAck, { ...updateAck, Revision: '3' })
-  await expect(reopenPage.getByText('4.000001', { exact: true })).toBeVisible()
-  assert.equal((await retrieve(reopened.request)).Lines[0].Quantity, '4.000001')
-  record('MW01D-CANDIDATE-WRITE', 'The new release can update the persisted draft through the reopened backend',
-    { ...candidateAck, quantity: '4.000001' })
+  if (!reviewSmoke) {
+    await reopenPage.getByRole('button', { name: 'Sửa ' + name('Paper') }).first().click()
+    await reopenPage.getByLabel('Số lượng').fill('4,000001')
+    await reopenPage.getByRole('button', { name: 'Đóng bảng' }).click()
+    const savedAgain = reopenPage.waitForResponse(response => response.url().endsWith(sales + 'Update'))
+    await save(reopenPage).click()
+    const candidateAck = await json(await savedAgain)
+    assert.deepEqual(candidateAck, { ...updateAck, Revision: '3' })
+    await expect(reopenPage.getByText('4.000001', { exact: true })).toBeVisible()
+    assert.equal((await retrieve(reopened.request)).Lines[0].Quantity, '4.000001')
+    record('MW01D-CANDIDATE-WRITE', 'The new release can update the persisted draft through the reopened backend',
+      { ...candidateAck, quantity: '4.000001' })
 
-  const mobileWidths = []
-  for (const width of [360, 390]) {
-    await reopenPage.setViewportSize({ width, height: 800 })
-    const addProduct = reopenPage.getByRole('button', { name: 'Thêm sản phẩm', exact: true })
-    await addProduct.focus()
-    await reopenPage.keyboard.press('Enter')
-    await expect(reopenPage.getByRole('searchbox')).toBeFocused()
-    assert(await reopenPage.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth))
-    await reopenPage.goBack()
-    await expect(reopenPage.getByRole('dialog')).toHaveCount(0)
-    await expect(addProduct).toBeFocused()
-    assert(await reopenPage.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth))
-    mobileWidths.push(width)
+    const mobileWidths = []
+    for (const width of [360, 390]) {
+      await reopenPage.setViewportSize({ width, height: 800 })
+      const addProduct = reopenPage.getByRole('button', { name: 'Thêm sản phẩm', exact: true })
+      await addProduct.focus()
+      await reopenPage.keyboard.press('Enter')
+      await expect(reopenPage.getByRole('searchbox')).toBeFocused()
+      assert(await reopenPage.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth))
+      await reopenPage.goBack()
+      await expect(reopenPage.getByRole('dialog')).toHaveCount(0)
+      await expect(addProduct).toBeFocused()
+      assert(await reopenPage.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth))
+      mobileWidths.push(width)
+    }
+    record('MW01D-CHROMIUM-VIEWPORTS', 'Open picker with keyboard, use Back and restore focus without horizontal overflow', { mobileWidths })
+
+    const unavailableChunk = await reopened.newPage()
+    await unavailableChunk.route('**/' + newChunk, route => route.fulfill({ status: 404 }))
+    await unavailableChunk.goto('/m/sales/orders')
+    await expect(unavailableChunk.getByRole('link', { name: /Tạo đơn nháp/ })).toBeVisible()
+    let documentRequests = 0
+    unavailableChunk.on('request', req => { if (req.isNavigationRequest()) documentRequests += 1 })
+    await unavailableChunk.getByRole('link', { name: /Tạo đơn nháp/ }).click()
+    await expect(unavailableChunk.getByRole('heading', { name: 'Không tải được dữ liệu' })).toBeVisible()
+    assert.equal(documentRequests, 0)
+    record('MW01D-MISSING-CHUNK', 'A missing lazy chunk shows an error without automatic document reload', { documentRequests })
   }
-  record('MW01D-CHROMIUM-VIEWPORTS', 'Open picker with keyboard, use Back and restore focus without horizontal overflow', { mobileWidths })
-
-  const unavailableChunk = await reopened.newPage()
-  await unavailableChunk.route('**/' + newChunk, route => route.fulfill({ status: 404 }))
-  await unavailableChunk.goto('/m/sales/orders')
-  await expect(unavailableChunk.getByRole('link', { name: /Tạo đơn nháp/ })).toBeVisible()
-  let documentRequests = 0
-  unavailableChunk.on('request', req => { if (req.isNavigationRequest()) documentRequests += 1 })
-  await unavailableChunk.getByRole('link', { name: /Tạo đơn nháp/ }).click()
-  await expect(unavailableChunk.getByRole('heading', { name: 'Không tải được dữ liệu' })).toBeVisible()
-  assert.equal(documentRequests, 0)
-  record('MW01D-MISSING-CHUNK', 'A missing lazy chunk shows an error without automatic document reload', { documentRequests })
 } finally {
   await writeFile(env.MW01B_RESULT, JSON.stringify(result, null, 2) + '\n')
   input.close()
   await browser.close()
   await adminClient.dispose()
-  await Promise.all([...children].map(stop))
+  await Promise.all([...children.keys()].map(stop))
 }

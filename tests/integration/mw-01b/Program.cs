@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Hosting;
@@ -59,9 +60,14 @@ var start = new ProcessStartInfo("node") {
     CreateNoWindow = true, UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true,
 };
 start.ArgumentList.Add(Environment.GetEnvironmentVariable("MW01B_BROWSER")!);
+var backendAssemblyPath = typeof(MyWHMS.Program).Assembly.Location;
+string backendAssemblySha256;
+using (var backendAssemblyFile = File.OpenRead(backendAssemblyPath))
+    backendAssemblySha256 = Convert.ToHexString(SHA256.HashData(backendAssemblyFile)).ToLowerInvariant();
 using var browser = Process.Start(start)!;
 await browser.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new {
     passwords, accounts, sqlVersion, runtimeVersion = Environment.Version.ToString(), hostPid = Environment.ProcessId,
+    backendAssemblyPath, backendAssemblySha256,
 }));
 using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(6));
 try {

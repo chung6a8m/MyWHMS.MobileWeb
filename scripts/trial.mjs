@@ -9,6 +9,8 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 const digest = /^[a-f0-9]{64}$/
 const revision = /^[a-f0-9]{40}$/
 const assetName = /^[\w-]+-[\w-]{8}\.(js|css)$/
+const backendAssembly = 'MyWHMS.Web.dll'
+const backendRuntimeFiles = [backendAssembly, 'MyWHMS.Web.deps.json', 'MyWHMS.Web.runtimeconfig.json']
 const config = fileURLToPath(new URL('../Caddyfile.trial', import.meta.url))
 
 async function readRegular(path) {
@@ -16,18 +18,42 @@ async function readRegular(path) {
   return readFile(path)
 }
 
-async function readArtifact(artifact, backendManifest) {
+async function verifyBackend(publish, manifest, targetRevision) {
+  const manifestBytes = await readRegular(manifest)
+  const { schemaVersion, head, files, buildContext } = JSON.parse(manifestBytes)
+  if (schemaVersion !== 2 || !revision.test(head) || buildContext?.inputs?.sourceSha !== head || !Array.isArray(files)) {
+    throw new Error('Incomplete version-2 backend publish provenance')
+  }
+  if (head !== targetRevision) throw new Error('Artifact and backend publish revisions are incompatible')
+
+  const checksums = new Map()
+  for (const file of files) {
+    if (typeof file?.path !== 'string' || !file.path || typeof file.sha256 !== 'string' ||
+        !/^[a-f0-9]{64}$/i.test(file.sha256) || checksums.has(file.path)) {
+      throw new Error('Invalid backend publish file inventory')
+    }
+    checksums.set(file.path, file.sha256.toLowerCase())
+  }
+  if (backendRuntimeFiles.some(name => !checksums.has(name))) {
+    throw new Error('Backend publish inventory is missing a MyWHMS.Web runtime file')
+  }
+  for (const name of backendRuntimeFiles) {
+    if (sha256(await readRegular(join(publish, name))) !== checksums.get(name)) {
+      throw new Error(`Backend publish checksum differs: ${name}`)
+    }
+  }
+  stdout.write(`Verified backend publish files at ${resolve(publish)}\n` +
+    `Revision ${head}, DLL SHA-256 ${checksums.get(backendAssembly)}, manifest SHA-256 ${sha256(manifestBytes)}\n`)
+}
+
+async function readArtifact(artifact) {
   const manifestBytes = await readRegular(join(artifact, 'manifest.json'))
   const { buildId, files, ...identity } = JSON.parse(manifestBytes)
-  const backend = JSON.parse(await readRegular(backendManifest))
   if (identity.schemaVersion !== 1 || identity.dirty !== false || identity.mode !== 'live' ||
       identity.basePath !== '/m/' || identity.apiContractVersion !== 'mobile-v1' ||
       !revision.test(identity.clientRevision) || !digest.test(identity.lockSha256) ||
       !digest.test(buildId) || !revision.test(identity.targetBackendRevision)) {
     throw new Error('Expected a clean live mobile-v1 artifact for /m/')
-  }
-  if (backend.schemaVersion !== 2 || identity.targetBackendRevision !== backend.head) {
-    throw new Error('Artifact and backend publish revisions are incompatible')
   }
   const entries = (await readdir(artifact)).sort()
   if (entries.join('/') !== 'assets/index.html/manifest.json' || !(await lstat(join(artifact, 'assets'))).isDirectory()) {
@@ -50,7 +76,7 @@ async function readArtifact(artifact, backendManifest) {
   if (source === html || sha256(JSON.stringify({ ...identity, files: sourceHashes })) !== buildId) {
     throw new Error('Artifact build identity differs from manifest')
   }
-  return { buildId, contents, manifestBytes }
+  return { buildId, targetBackendRevision: identity.targetBackendRevision, contents, manifestBytes }
 }
 
 async function publish(path, bytes, replace = false) {
@@ -73,8 +99,9 @@ async function publish(path, bytes, replace = false) {
   }
 }
 
-async function activate(artifact, root, backendManifest) {
-  const { buildId, contents, manifestBytes } = await readArtifact(artifact, backendManifest)
+async function activate(artifact, root, backendPublish, backendManifest) {
+  const { buildId, targetBackendRevision, contents, manifestBytes } = await readArtifact(artifact)
+  await verifyBackend(backendPublish, backendManifest, targetBackendRevision)
   for (const [name, bytes] of contents) {
     if (name !== 'index.html') await publish(join(root, 'shared', name), bytes)
     await publish(join(root, 'releases', buildId, name), bytes)
@@ -84,13 +111,20 @@ async function activate(artifact, root, backendManifest) {
   stdout.write(`Active build ${buildId}, manifest SHA-256 ${sha256(manifestBytes)}\n`)
 }
 
-async function serve(caddy, root, origin, backendPort) {
+async function serve(caddy, root, origin, backendPort, backendPublish, backendManifest) {
   const url = new URL(origin)
   if (!/^https?:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(origin) || !url.port ||
       !/^[1-9]\d{0,4}$/.test(backendPort) || Number(backendPort) > 65535 || backendPort === url.port) {
     throw new Error('Use a loopback trial origin and a separate loopback backend port')
   }
-  await readRegular(join(root, 'current', 'index.html'))
+  const current = await readRegular(join(root, 'current', 'index.html'))
+  const buildId = /<meta name="mywhms-build" content="([a-f0-9]{64})"/.exec(current.toString('utf8'))?.[1]
+  if (!buildId) throw new Error('Active HTML does not identify a staged release')
+  const release = await readArtifact(join(root, 'releases', buildId))
+  if (release.buildId !== buildId || !current.equals(release.contents.get('index.html'))) {
+    throw new Error('Active HTML differs from the staged release')
+  }
+  await verifyBackend(backendPublish, backendManifest, release.targetBackendRevision)
   const version = execFileSync(caddy, ['version'], { encoding: 'utf8' }).trim()
   if (!/^v2\.11\.2(?:\s|$)/.test(version)) throw new Error(`Expected Caddy 2.11.2, found ${version}`)
   const options = {
@@ -104,9 +138,10 @@ async function serve(caddy, root, origin, backendPort) {
 
 const [command, ...args] = argv.slice(2)
 try {
-  if (command === 'activate' && args.length === 3) await activate(...args)
-  else if (command === 'serve' && args.length === 4) await serve(...args)
-  else throw new Error('Usage: trial.mjs activate <artifact> <trial-root> <backend-manifest> | serve <caddy-executable> <trial-root> <origin> <backend-port>')
+  if (command === 'activate' && args.length === 4) await activate(...args)
+  else if (command === 'serve' && args.length === 6) await serve(...args)
+  else throw new Error('Usage: trial.mjs activate <artifact> <trial-root> <backend-publish> <backend-manifest> | ' +
+    'serve <caddy-executable> <trial-root> <origin> <backend-port> <backend-publish> <backend-manifest>')
 } catch (error) {
   stderr.write(`${error.message}\n`)
   process.exitCode = 1
