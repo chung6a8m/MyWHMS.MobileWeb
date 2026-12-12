@@ -1,6 +1,6 @@
 # Roadmap MyWHMS.MobileWeb
 
-Baseline hồ sơ: **2026-12-12**. Backend khảo sát: `4609ccafcf424718c17a11169769c552f1392ed1`. Trạng thái hiện tại **MW-00 DOCUMENTED**; các increment triển khai đều **PLANNED**, mọi gate runtime **NOT_VERIFIED**.
+Baseline hồ sơ: **2026-12-12**. Backend khảo sát: `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc, MW-01A đã có ứng dụng demo. Các increment tích hợp tiếp theo vẫn ở trạng thái **PLANNED**. Kết quả thực thi theo [hồ sơ MW-01A](../acceptance/MW-01A.md).
 
 ## Mục tiêu sử dụng đầu tiên
 
@@ -23,7 +23,7 @@ MW-G10 theo dõi bằng chứng của từng increment. Phạm vi rà soát MW-0
 
 ## MW-01A — foundation và UI mô phỏng
 
-Theo [plan chi tiết](../superpowers/plans/2026-12-12-mobile-foundation.md). Resolve/pin tập dependency, tạo shell và route `/m`, locale vi/en, adapter Ant Design Mobile/React, query/form ownership, fixture hợp đồng và UI Draft. Mock scenario có trạng thái tải/lỗi/forbidden/expired/unknown outcome; mock không được gọi API thật hoặc thay thế live failure.
+Ứng dụng gồm shell dưới `/m/`, locale vi/en, danh sách đơn, tra cứu dạng popup và editor Draft. Bản demo có fixture với hai tài khoản và các tình huống tải/lỗi/forbidden/expired/unknown outcome. Bản live hiển thị trạng thái chưa kết nối. [Kế hoạch triển khai](../superpowers/plans/2026-12-12-mobile-foundation.md) · [Hồ sơ kiểm chứng](../acceptance/MW-01A.md).
 
 Đầu ra nghiệm thu là chạy được một luồng UI cụ thể và kiểm chứng các hành vi client đã chọn. Chưa chứng minh security backend, lưu SQL, production deployment hoặc người dùng Sales thật.
 
