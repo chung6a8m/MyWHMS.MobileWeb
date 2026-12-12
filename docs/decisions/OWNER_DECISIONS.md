@@ -9,6 +9,7 @@ Ngày ghi nhận: **2026-12-12**. Owner: Phạm Chung. Nguồn phê duyệt là 
 | OWN-MW-01 | Repo riêng + build riêng + triển khai riêng; Caddy cung cấp cùng origin | Client có vòng đời source/artifact riêng. Caddy ghép URL công khai; backend MyWHMS tiếp tục thực thi nghiệp vụ. |
 | OWN-MW-02 | React + TypeScript + Vite + Ant Design Mobile cho màn mẫu đầu tiên; giữ TanStack Router/Query | Không thay sang Ionic/Framework7 hoặc framework SPA khác khi triển khai mẫu. Đánh giá bằng luồng bán hàng cụ thể. |
 | OWN-MW-03 | Soạn và commit hồ sơ phục vụ triển khai vào repo MobileWeb | Phê duyệt công việc tài liệu và commit hiện tại; chưa phải nghiệm thu runtime hoặc lệnh triển khai production. |
+| OWN-MW-04 | MW-02 gồm Confirm, Cancel và Close theo API hiện có, nghiệm thu bằng dữ liệu tổng hợp | Dùng quyền và quy tắc kho hiện hành của MyWHMS. Nghiệm thu runtime là bước riêng. |
 
 ## Mặc định kỹ thuật được chọn để triển khai kế hoạch
 
@@ -29,7 +30,7 @@ Ngày ghi nhận: **2026-12-12**. Owner: Phạm Chung. Nguồn phê duyệt là 
 | Vấn đề | Cách xử lý hiện tại |
 |---|---|
 | Vai trò Sales riêng và phạm vi khách hàng/đơn theo nhân viên | Backend baseline chưa cung cấp hợp đồng này. Không suy ra từ warehouse scope. Thiết kế và duyệt chính sách trước rollout cho người dùng thật. |
-| Xác nhận đơn, giữ chỗ, giao hàng, thu tiền | Nằm ngoài mẫu Draft. MW-02 chỉ là hướng mở rộng sau. |
+| Giao hàng, xuất kho, thu tiền | Ngoài phạm vi MW-02. Confirm giữ hàng theo nghiệp vụ hiện hành của backend. |
 | IndexedDB, PWA, đồng bộ offline, tự phục hồi sau OS thu hồi tab | MW-03 tùy nhu cầu; cần thiết kế dữ liệu nhạy cảm, hết hạn, account binding và đối soát. |
 | Đóng gói native, push, GPS, camera/barcode | Không kéo SDK/toolchain native vào mẫu hiện tại. |
 | Domain riêng, CORS, JWT/SSO, nhiều backend host | Chỉ đánh giá khi có yêu cầu mới. |

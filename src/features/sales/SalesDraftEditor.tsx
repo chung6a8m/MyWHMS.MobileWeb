@@ -45,7 +45,9 @@ function CompareOrder({ id, onReplace }: { id: string; onReplace?: (order: Order
   )
 }
 
-export function SalesDraftEditor({ initial, readFailed = false }: { initial: OrderDetails | null; readFailed?: boolean }) {
+export function SalesDraftEditor({ initial, readFailed = false, actionLocked = false }: {
+  initial: OrderDetails | null; readFailed?: boolean; actionLocked?: boolean
+}) {
   const t = useMessages()
   const { context } = useSession()
   const { gateway, memory } = useMobile()
@@ -66,16 +68,16 @@ export function SalesDraftEditor({ initial, readFailed = false }: { initial: Ord
         <StatusChip state={initial?.summary.State ?? 1} />
       </div>
       {live && !initial && !canEdit ? <p role="alert">{t.forbidden}</p> : !permittedWarehouse ? <p role="alert">{t.scope}</p> : (
-        <DraftFormBody initial={initial} canEdit={canEdit} readFailed={readFailed}
+        <DraftFormBody initial={initial} canEdit={canEdit} readFailed={readFailed} actionLocked={actionLocked}
           userId={userId} draftId={draftId} remembered={remembered} live={live} />
       )}
     </section>
   )
 }
 
-function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remembered, live }: {
+function DraftFormBody({ initial, canEdit, readFailed, actionLocked, userId, draftId, remembered, live }: {
   initial: OrderDetails | null; canEdit: boolean; readFailed: boolean; userId: string; draftId: string
-  remembered?: DraftSnapshot; live: boolean
+  remembered?: DraftSnapshot; live: boolean; actionLocked: boolean
 }) {
   const t = useMessages()
   const ids = useId()
@@ -144,7 +146,7 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
   const saving = state.status === 'saving'
   const unknown = state.status === 'outcomeUnknown'
   const conflict = state.status === 'rejected' && state.code === 'SalesOrderRevisionConflict'
-  const frozen = !canEdit || readFailed || saving || unknown || Boolean(waitingRevision)
+  const frozen = !canEdit || readFailed || actionLocked || saving || unknown || Boolean(waitingRevision)
   const panelVisible = Boolean(panel && location.hash === 'panel' && (!frozen || panel.kind === 'compare'))
 
   useLayoutEffect(() => {
@@ -158,7 +160,8 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
   }, [panel, panelVisible])
 
   function canChangeDraft() {
-    return editable.current && session.isCurrentGeneration(generation) && !memory.hasUnconfirmedSave(userId, draftId)
+    return editable.current && session.isCurrentGeneration(generation) && !memory.hasUnconfirmedSave(userId, draftId) &&
+      !memory.orderAction(userId, draftId)
   }
 
   function editPanel(change: () => void) {
@@ -281,6 +284,7 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
     const reasons: Record<string, string> = {
       Offline: t.offline, SalesOrderRevisionConflict: t.conflict, AntiforgeryRejected: t.csrf,
       WarehouseScopeDenied: t.scope, AccessRevoked: t.forbidden, AccountChanged: t.changed, NotFound: t.notFound,
+      SalesOrderActionBlocked: t.actionLocked,
     }
     saveError = reasons[state.code] ?? t.invalidSave
   }

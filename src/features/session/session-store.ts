@@ -12,7 +12,7 @@ export type SessionSnapshot = {
   hasBoundAccount: boolean
 }
 
-function reasonFor(error: unknown): BlockedReason | null {
+export function sessionBlockedReason(error: unknown): BlockedReason | null {
   if (!(error instanceof GatewayError)) return null
   switch (error.code) {
     case 'NotLoggedIn':
@@ -109,7 +109,7 @@ export function createSessionStore(gateway: MobileGateway, discardCache: () => v
           status: 'ready', blockedReason: null, hasBoundAccount: true })
       } catch (error) {
         if (signal.aborted) return
-        const blockedReason = reasonFor(error)
+        const blockedReason = sessionBlockedReason(error)
         if (preflight) discardCache()
         publish({
           context: null, generation, status: blockedReason ? 'blocked' : 'unavailable', blockedReason,
@@ -122,6 +122,17 @@ export function createSessionStore(gateway: MobileGateway, discardCache: () => v
     request = { controller, promise, signingIn: Boolean(login), preflight }
     if (!preflight) isolate(reauthenticate || login ? 'reauthenticating' : 'checking')
     return promise
+  }
+
+  function ensureMutationContext(userId: string, generation: number) {
+    const { context, blockedReason, status } = current
+    if (!context || status !== 'ready') throw new GatewayError(blockedReason ?? 'BackendContractUnavailable')
+    if (context.UserId !== userId || current.generation !== generation || request) throw new GatewayError('AccountChanged')
+    if (gateway.mode === 'live' && context.ExpiresUtc && Date.parse(context.ExpiresUtc) <= Date.now()) {
+      block('NotLoggedIn')
+      throw new GatewayError('NotLoggedIn')
+    }
+    return context
   }
 
   return {
@@ -143,7 +154,7 @@ export function createSessionStore(gateway: MobileGateway, discardCache: () => v
     cancel,
     onReadFailure(error: unknown) {
       if (gateway.mode !== 'live') return
-      const reason = reasonFor(error)
+      const reason = sessionBlockedReason(error)
       if (reason) block(reason)
     },
     async preflightSave() {
@@ -155,14 +166,9 @@ export function createSessionStore(gateway: MobileGateway, discardCache: () => v
         return check({ preflight: true })
       }
     },
+    ensureMutationContext,
     ensureCanSave(input: DraftSaveInput, userId: string, generation: number) {
-      const { context, blockedReason, status } = current
-      if (!context || status !== 'ready') throw new GatewayError(blockedReason ?? 'BackendContractUnavailable')
-      if (context.UserId !== userId || current.generation !== generation || request) throw new GatewayError('AccountChanged')
-      if (gateway.mode === 'live' && context.ExpiresUtc && Date.parse(context.ExpiresUtc) <= Date.now()) {
-        block('NotLoggedIn')
-        throw new GatewayError('NotLoggedIn')
-      }
+      const context = ensureMutationContext(userId, generation)
       if (!context.Capabilities[input.Id ? 'CanUpdateSalesDraft' : 'CanCreateSalesDraft'] ||
           (gateway.mode === 'live' && !context.Permissions.includes('MasterData:Read'))) {
         throw new GatewayError('AccessRevoked')

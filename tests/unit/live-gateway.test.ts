@@ -148,4 +148,28 @@ describe('mobile-v1 live transport (MyWHMS a4e97dcf contract fixtures)', () => {
     await expect(liveGateway.saveDraft(draft, context)).rejects.toMatchObject({ code })
     expect(fetch).toHaveBeenCalledTimes(1)
   })
+
+  it.each([['Confirm', 2], ['Cancel', 4], ['Close', 3]] as const)('binds %s to its exact revision and expected state', async (action, State) => {
+    document.cookie = 'CSRF-TOKEN=lifecycle; Path=/'
+    const body = { Id: order.Id, Revision: '9007199254740995' }
+    const ack = { ...body, Revision: '9007199254740996', State }
+    const fetch = stub(data(ack))
+    await expect(liveGateway.actOnOrder!(action, body, context)).resolves.toEqual(ack)
+    const [path, init] = fetch.mock.calls[0]
+    expect(path).toBe('/Services/Sales/SalesOrder/' + action)
+    expect(JSON.parse(String(init?.body))).toEqual(body)
+    expect(new Headers(init?.headers).get('X-MyWHMS-Account')).toBe('42')
+    expect(new Headers(init?.headers).get('X-CSRF-TOKEN')).toBe('lifecycle')
+    for (const wrong of [{ State: 1 }, { Revision: body.Revision }, { Id: '999' }]) {
+      fetch.mockResolvedValueOnce(data({ ...ack, ...wrong }))
+      await expect(liveGateway.actOnOrder!(action, body, context)).rejects.toMatchObject({ code: 'OutcomeUnknown' })
+    }
+  })
+
+  it.each(['InsufficientAvailableStock', 'SalesOrderPendingDeliveries'] as const)('keeps %s as a definite business rejection', async code => {
+    document.cookie = 'CSRF-TOKEN=lifecycle; Path=/'
+    const fetch = stub(data({ Error: { Code: code } }, 400))
+    await expect(liveGateway.actOnOrder!('Confirm', { Id: order.Id, Revision: '5' }, context)).rejects.toMatchObject({ code })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
 })

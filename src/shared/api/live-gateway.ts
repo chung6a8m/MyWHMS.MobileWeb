@@ -7,6 +7,7 @@ import type { MobileBootstrapV1, OrderLineView, OrderSummary, Search } from './c
 import { GatewayError } from './errors'
 import type { ErrorCode } from './errors'
 import type { MobileGateway } from './gateway'
+import { orderActionAck, orderActionRequest, orderActionRules } from './order-actions'
 
 const bootstrapPath = '/Services/Mobile/V1/Bootstrap'
 const salesPath = '/Services/Sales/SalesOrder'
@@ -27,6 +28,8 @@ const wireErrors = new Map<string, ErrorCode>([
   ['SalesOrderNotFound', 'NotFound'],
   ['SalesOrderRevisionConflict', 'SalesOrderRevisionConflict'],
   ['SalesOrderTransitionInvalid', 'SalesOrderRevisionConflict'],
+  ['InsufficientAvailableStock', 'InsufficientAvailableStock'],
+  ['SalesOrderPendingDeliveries', 'SalesOrderPendingDeliveries'],
   ['AuthenticationError', 'LoginRejected'],
   ['InactivatedAccount', 'LoginRejected'],
 ])
@@ -223,6 +226,17 @@ export const liveGateway: MobileGateway = {
     const ack = saveAckSchema.safeParse(payload)
     const revision = body.Revision ? BigInt(body.Revision) + 1n : 1n
     if (!ack.success || (body.Id && body.Id !== ack.data.Id) || BigInt(ack.data.Revision) !== revision) {
+      throw new GatewayError('OutcomeUnknown')
+    }
+    return ack.data
+  },
+  async actOnOrder(action, input, context) {
+    const request = orderActionRequest.safeParse(input)
+    if (!request.success) throw new GatewayError('ValidationError')
+    const payload = await json(salesPath + '/' + action, AbortSignal.timeout(30_000), context.UserId, request.data, true)
+    const ack = orderActionAck.safeParse(payload)
+    if (!ack.success || ack.data.Id !== input.Id || ack.data.State !== orderActionRules[action].to ||
+        BigInt(ack.data.Revision) !== BigInt(input.Revision) + 1n) {
       throw new GatewayError('OutcomeUnknown')
     }
     return ack.data

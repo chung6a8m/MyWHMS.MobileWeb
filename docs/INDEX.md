@@ -4,7 +4,7 @@ Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER
 
 | Tài liệu | Nội dung cần dùng |
 |---|---|
-| [Owner decisions](decisions/OWNER_DECISIONS.md) | Hai lựa chọn Owner đã chốt, mặc định kỹ thuật, phạm vi cần quyết định sau |
+| [Owner decisions](decisions/OWNER_DECISIONS.md) | Quyết định đã chốt, mặc định kỹ thuật, phạm vi cần quyết định sau |
 | [Architecture](architecture/ARCHITECTURE.md) | Ranh giới client/backend, cùng origin, cấu trúc dự kiến, hợp đồng giữa các lớp |
 | [Mobile Sales MVP](product/MOBILE_SALES_MVP.md) | Luồng bán hàng mẫu, phạm vi hỗ trợ và hành vi UI |
 | [API contract](engineering/API_CONTRACT.md) | Nguồn backend được đối chiếu, API hiện hữu, bootstrap v1 đã merge, precision và lỗi |
@@ -20,6 +20,7 @@ Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER
 | [MW-01B receipt và closeout](acceptance/MW-01B.md#closeout--2026-12-12) | Client live, Caddy dev, kiểm chứng đọc, session, kho, provenance và Owner acceptance |
 | [MW-01C receipt và closeout](acceptance/MW-01C.md#closeout--2026-12-12) | Ghi Draft, precision, xung đột, khóa phiên/quyền, mất ACK và bằng chứng Caddy dev |
 | [MW-01D receipt và closeout](acceptance/MW-01D.md#closeout--2026-12-12) | Artifact tĩnh, release/rollback, stop/reopen, F05-01/F05-02, Owner acceptance, Main CI và gate còn chờ |
+| [MW-02](acceptance/MW-02.md) | Phạm vi Confirm, Cancel, Close và các ca kiểm chứng bằng dữ liệu tổng hợp |
 | [Documentation baseline](acceptance/MW-00.md) | Phạm vi đối chiếu và kiểm tra cho commit tài liệu |
 
 ## Cách đọc trạng thái

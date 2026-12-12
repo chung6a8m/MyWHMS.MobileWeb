@@ -60,6 +60,12 @@ MW-01B/01C cần real HTTP/browser evidence ngoài MSW: hết phiên khi có dò
 
 Không cache response người dùng bằng service worker trong MVP. Evidence bỏ password, cookies, CSRF token và dữ liệu thật; ghi frontend SHA, backend SHA, browser/device và kết quả thực chạy. Chỉ kiểm chứng mô phỏng không được ghi thành PASS trên điện thoại thật.
 
+## 5. MW-02 — đối chiếu lệnh vòng đời đơn
+
+Confirm, Cancel và Close dùng cùng preflight, account header và CSRF như lưu Draft. Mỗi lệnh cần một lần xác nhận trên bản đã lưu. Bản đang chỉnh sửa hoặc lần lưu đang chờ cần xử lý trước. Khi lệnh đã gửi, khóa chỉnh sửa và các lệnh còn lại của cùng tài khoản/đơn trong tab.
+
+ACK hợp lệ cho phép báo đã thực hiện lệnh, rồi chờ Retrieve revision mới. Khi thiếu ACK hợp lệ hoặc context đã đổi sau dispatch, giữ khóa trong tab và cho người dùng tải lại bản hiện tại. Revision tăng chứng minh revision đã gửi hết hiệu lực và cho phép thao tác mới theo bản server. Trạng thái hiện tại vẫn có thể là kết quả của một thao tác đồng thời khác. Nếu revision chưa tăng hoặc Retrieve lỗi, giữ khóa. Reconnect và xác thực lại chỉ tải dữ liệu, không gửi lại lệnh. Sau reload hoặc đóng trang, lần truy cập mới lấy bản đã lưu từ server.
+
 [ux]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/docs/engineering/WHMS-UX-01-SESSION.md
 [startup]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Initialization/Startup.cs
 [filter]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Common/Authentication/SessionRequestFilter.cs

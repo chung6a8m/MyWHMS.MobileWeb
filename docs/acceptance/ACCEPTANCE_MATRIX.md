@@ -46,7 +46,8 @@ Các ca dưới đây bổ sung tiêu chí cho gate, không yêu cầu chạy m�
 | MW-01B | **OWNER_ACCEPTED / CLOSED**; LOCAL_VERIFIED cho profile Caddy dev/read integration và CI_VERIFIED cho frontend (PR/Main). G02/G03/G04/G05/G10 trong phạm vi đọc; 14/14 ca runtime tổng hợp, F03-01/F03-02 VERIFIED FIXED. [Closeout](MW-01B.md#closeout--2026-12-12). Ghi thật, static artifact, thiết bị thật và production Sales policy chưa được nghiệm thu. |
 | MW-01C | **OWNER_ACCEPTED / CLOSED**; LOCAL_VERIFIED cho 10/10 ca real integration Caddy dev và CI_VERIFIED (PR/Main) cho frontend; F04-01/F04-02 VERIFIED FIXED, 5/5 live fixture sau fix. Chỉ nghiệm thu phần áp dụng của G03/G04/G05/G06/G07/G10. Real integration và fixture regression giữ SHA riêng. Static artifact, stop/reopen, rollback, thiết bị thật và production Sales policy còn NOT_VERIFIED. [Closeout](MW-01C.md#closeout--2026-12-12). |
 | MW-01D | **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED**; LOCAL_VERIFIED cho phần G02/G09 trên Caddy tĩnh Windows loopback và Chromium 360/390 của G08. Smoke G03/G04/G06/G07, gồm `MW-PERSIST-01`; G10 giữ riêng 12/12 ca ban đầu và 8/8 requalification F05-01/F05-02 VERIFIED FIXED. [Closeout](MW-01D.md#closeout--2026-12-12). Thiết bị thật, trust trên thiết bị, target host và production Sales authorization còn `NOT_VERIFIED`. |
-| MW-02 / MW-03 | Confirm và durable drafts/PWA là increment sau; phải bổ sung acceptance trước triển khai. |
+| MW-02 | Confirm, Cancel, Close và ảnh hưởng tới reservation bằng dữ liệu tổng hợp. [Phạm vi, ca kiểm chứng và trạng thái](MW-02.md). |
+| MW-03 | Durable drafts/PWA là increment sau; phải bổ sung acceptance trước triển khai. |
 
 MW-G10 áp dụng cho mọi increment; evidence mock, local, CI, thiết bị và target host vẫn giữ nhãn riêng.
 
