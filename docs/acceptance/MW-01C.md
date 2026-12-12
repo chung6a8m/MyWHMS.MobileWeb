@@ -39,3 +39,11 @@ Typecheck, lint, 37/37 unit, 14/14 Chromium demo và 2/2 Chromium live fixture P
 ## Giới hạn
 
 Create chưa có operation receipt. Danh sách chỉ hỗ trợ điều tra thủ công khi mất ACK. Update có thể xem bản hiện tại theo ID để đối chiếu. Input và khóa do mất ACK thuộc tab còn sống. Kiểm chứng thực thi qua Vite/Caddy dev. Static Caddy artifact, restart toàn môi trường theo quy trình bàn giao (MW-PERSIST-01), rollback, thiết bị thật và chính sách quyền Sales production vẫn **NOT_VERIFIED**. Review, Owner acceptance và Main CI là các mốc riêng.
+
+## Sửa theo review vòng 1
+
+**F04-01.** Màn chi tiết chỉ xem có phần **Bản nhập trong tab** để đối chiếu input, revision và trạng thái lưu với bản server. Phần này chỉ hiện cho tài khoản gốc khi quyền hiện hành và cả hai kho còn hợp lệ. Bỏ bản nhập cần xác nhận. Nếu kết quả lần lưu trước chưa rõ, khóa gửi lại vẫn được giữ. Ba ca Chromium live fixture tái hiện việc mất đường truy cập ở HEAD được review `17e669402221998bb90a6c123a6dec04edb0cb0f` và PASS tại `039299300b7d98d3a1efaf34be95154f5262340b`. Các ca kiểm tra input đang sửa, xung đột revision, mất ACK, che dữ liệu khi đổi tài khoản hoặc thu hồi quyền/kho và 0 write mới sau khi đơn chuyển sang chỉ xem. Fixture mô phỏng phản hồi backend qua HTTP. [Finding F04-01](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/4#discussion_r4898121134) · [Ca hồi quy](../../tests/browser/mobile-live.spec.ts).
+
+**F04-02.** Đã tính lại SHA-256 từ blob JSON đã commit và đối chiếu với bytes trong checkout. Bảng định danh ở trên ghi digest đủ 64 ký tự. JSON vẫn nguyên bytes và tiếp tục ghi client `fe62e5cf354cf166de5f8c5ea47499f6dcfcfdb1` cùng backend của lần chạy Caddy dev gốc. [Finding F04-02](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/4#discussion_r4898121137).
+
+Trên client `039299300b7d98d3a1efaf34be95154f5262340b`, typecheck, lint, 37/37 unit, 14/14 Chromium demo, 5/5 Chromium live fixture và hai build đều PASS. Manifest SHA-256 là `d545de603a9b2d04c3c37f3eb8f21d11306713c99efcd5c75d07b486cf0a5099` (live) và `791e4ad4ddc0db0328c5b969a6c62b6bba2e351e385319bec32b1ce07123225b` (demo). Vite cảnh báo bundle chính khoảng 526 kB sau minify.
