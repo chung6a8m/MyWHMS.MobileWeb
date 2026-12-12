@@ -44,7 +44,7 @@ export function SalesOrderList() {
           {context?.Warehouses.map(warehouse => <option key={warehouse.Id} value={warehouse.Id}>{warehouse.Name}</option>)}
         </select>
       </div>
-      {result.data ? (
+      {result.isSuccess ? (
         <>
           {result.data.items.length ? <ul className="order-list">
             {result.data.items.map(order => <li key={order.Id}>
@@ -58,7 +58,7 @@ export function SalesOrderList() {
           </ul> : <p className="state-card" role="status">{t.emptyOrders}</p>}
           <Pagination {...result.data} onPage={setSkip} />
         </>
-      ) : <ReadState pending={result.isPending} error={result.error} retry={() => void result.refetch()} />}
+      ) : <ReadState pending={result.isPending || result.isFetching} error={result.error} retry={() => void result.refetch()} />}
     </section>
   )
 }

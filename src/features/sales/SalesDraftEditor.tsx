@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { Button, Dialog, Toast } from 'antd-mobile'
 import { Link, useBlocker, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
@@ -15,7 +15,7 @@ import { CustomerPicker } from '../lookups/CustomerPicker'
 import { ProductPicker } from '../lookups/ProductPicker'
 import { blankDraft, createPayload } from './draft-form'
 import type { DraftForm } from './draft-form'
-import type { DraftSnapshot } from './draft-state'
+import type { DraftSnapshot, DraftSubmission } from './draft-state'
 import { SalesLineEditor } from './SalesLineEditor'
 import { StatusChip } from './SalesOrderList'
 import { useOrder } from './use-order'
@@ -37,7 +37,9 @@ function LineFacts({ line }: { line: OrderLineView }) {
 
 function CompareOrder({ id }: { id: string }) {
   const result = useOrder(id, { compare: true })
-  if (!result.data) return <ReadState pending={result.isPending} error={result.error} retry={() => void result.refetch()} />
+  if (!result.isSuccess) {
+    return <ReadState pending={result.isPending || result.isFetching} error={result.error} retry={() => void result.refetch()} />
+  }
   return (
     <div>
       <strong>{result.data.summary.Number} · {result.data.summary.CustomerName}</strong>
@@ -49,7 +51,7 @@ function CompareOrder({ id }: { id: string }) {
   )
 }
 
-export function SalesDraftEditor({ initial }: { initial: OrderDetails | null }) {
+export function SalesDraftEditor({ initial, readFailed = false }: { initial: OrderDetails | null; readFailed?: boolean }) {
   const t = useMessages()
   const { context } = useSession()
   const { memory } = useMobile()
@@ -68,27 +70,29 @@ export function SalesDraftEditor({ initial }: { initial: OrderDetails | null }) 
         <StatusChip state={initial?.summary.State ?? 1} />
       </div>
       {!permittedWarehouse ? <p role="alert">{t.scope}</p> : (
-        <DraftFormBody initial={initial} canEdit={canEdit} userId={userId} draftId={draftId} remembered={remembered} />
+        <DraftFormBody initial={initial} canEdit={canEdit} readFailed={readFailed}
+          userId={userId} draftId={draftId} remembered={remembered} />
       )}
     </section>
   )
 }
 
-function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
-  initial: OrderDetails | null; canEdit: boolean; userId: string; draftId: string
+function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remembered }: {
+  initial: OrderDetails | null; canEdit: boolean; readFailed: boolean; userId: string; draftId: string
   remembered?: DraftSnapshot
 }) {
   const t = useMessages()
   const ids = useId()
-  const { memory } = useMobile()
-  const { context } = useSession()
+  const { memory, session } = useMobile()
+  const { context, generation } = useSession()
   const queryClient = useQueryClient()
   const detailKey = [...useQueryScope(), 'order', draftId]
   const navigate = useNavigate()
   const router = useRouter()
   const location = useRouterState({ select: value => value.location })
   const [panel, setPanel] = useState<DraftPanel | null>(null)
-  const panelVisible = Boolean(panel && location.hash === 'panel')
+  const activePanel = useRef<DraftPanel | null>(null)
+  const editable = useRef(false)
   const focusTarget = useRef<HTMLElement | null>(null)
   const wasPanelVisible = useRef(false)
   const panelPushed = useRef(false)
@@ -105,17 +109,12 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
     control, name: ['warehouseId', 'customer', 'orderDate', 'lines'],
   })
 
-  function saved(ack: SaveAck) {
-    const values = getValues()
-    const savedPayload = createPayload(values, initial && revision ? { Id: initial.summary.Id, Revision: revision } : undefined)
-    const normalizedLines = values.lines.map((line, index) => ({
-      ...line,
-      Quantity: savedPayload?.Lines[index].Quantity ?? line.Quantity,
-      UnitPrice: savedPayload?.Lines[index].UnitPrice ?? line.UnitPrice,
-    }))
-    reset({ ...values, lines: normalizedLines })
-    const warehouse = context?.Warehouses.find(item => item.Id === values.warehouseId)
-    if (initial && warehouse && values.customer) {
+  function saved(ack: SaveAck, { input, snapshot }: DraftSubmission) {
+    const { form } = snapshot
+    const normalizedLines = form.lines.map((line, index) => ({ ...line, ...input.Lines[index] }))
+    reset({ ...form, lines: normalizedLines })
+    const warehouse = context?.Warehouses.find(item => item.Id === input.WarehouseId)
+    if (initial && warehouse && form.customer) {
       // A slow Retrieve must not reopen the editor with the pre-ACK revision.
       void queryClient.cancelQueries({ queryKey: detailKey, exact: true })
       queryClient.setQueryData<OrderDetails>(detailKey, {
@@ -125,9 +124,9 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
           Revision: ack.Revision,
           WarehouseId: warehouse.Id,
           WarehouseName: warehouse.Name,
-          CustomerId: values.customer.Id,
-          CustomerName: values.customer.Name,
-          OrderDate: values.orderDate,
+          CustomerId: input.CustomerId,
+          CustomerName: form.customer.Name,
+          OrderDate: input.OrderDate,
         },
         lines: normalizedLines,
       })
@@ -147,7 +146,26 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
   const saving = state.status === 'saving'
   const unknown = state.status === 'outcomeUnknown'
   const conflict = state.status === 'rejected' && state.code === 'SalesOrderRevisionConflict'
-  const frozen = !canEdit || saving || unknown
+  const frozen = !canEdit || readFailed || saving || unknown
+  const panelVisible = Boolean(panel && location.hash === 'panel' && (!frozen || panel.kind === 'compare'))
+
+  useLayoutEffect(() => {
+    editable.current = canEdit && !readFailed
+    return () => { editable.current = false }
+  }, [canEdit, readFailed])
+
+  useLayoutEffect(() => {
+    activePanel.current = panelVisible ? panel : null
+    return () => { activePanel.current = null }
+  }, [panel, panelVisible])
+
+  function canChangeDraft() {
+    return editable.current && session.isCurrentGeneration(generation) && !memory.hasUnconfirmedSave(userId, draftId)
+  }
+
+  function editPanel(change: () => void) {
+    if (activePanel.current === panel && canChangeDraft()) change()
+  }
 
   useEffect(() => subscribe({
     formState: { values: true },
@@ -178,6 +196,7 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
   })
 
   function openPanel(event: MouseEvent<HTMLElement>, next: DraftPanel) {
+    if (next.kind !== 'compare' && !canChangeDraft()) return
     focusTarget.current = event.currentTarget
     setPanel(next)
     panelPushed.current = location.hash !== 'panel'
@@ -186,6 +205,7 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
 
   function closePanel() {
     if (!panelVisible || closingPanel.current) return
+    activePanel.current = null
     closingPanel.current = true
     if (panelPushed.current) router.history.back()
     else router.history.replace(location.pathname + location.searchStr)
@@ -213,6 +233,7 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
   }
 
   async function submit() {
+    if (!canChangeDraft() || activePanel.current || conflict) return
     setNotice('')
     const form = getValues()
     if (!form.warehouseId || !form.customer || !calendarDate.safeParse(form.orderDate).success) {
@@ -224,8 +245,10 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
       setNotice(t.invalidLines)
       return
     }
-    memory.write(userId, draftId, { form, revision, highestLineId: highest.current })
-    await save(payload)
+    // Back can leave the picker in Forward history. Its callbacks expire when a save starts.
+    activePanel.current = null
+    setPanel(null)
+    await save({ input: payload, snapshot: { form, revision, highestLineId: highest.current } })
   }
 
   let saveError: string | undefined
@@ -243,28 +266,31 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
   let panelBody: ReactNode = null
   if (panelVisible && panel?.kind === 'warehouse') {
     panelBody = <ul className="lookup-results">{context?.Warehouses.map(warehouse => (
-      <li key={warehouse.Id}><Button block onClick={() => { setValue('warehouseId', warehouse.Id); closePanel() }}>
+      <li key={warehouse.Id}><Button block onClick={() => editPanel(() => { setValue('warehouseId', warehouse.Id); closePanel() })}>
         {warehouse.Name}
       </Button></li>
     ))}</ul>
   }
   if (panelVisible && panel?.kind === 'customer') {
-    panelBody = <CustomerPicker warehouseId={warehouseId} onSelect={selected => { setValue('customer', selected); closePanel() }} />
+    panelBody = <CustomerPicker warehouseId={warehouseId}
+      onSelect={selected => editPanel(() => { setValue('customer', selected); closePanel() })} />
   }
   if (panelVisible && panel?.kind === 'product') {
-    panelBody = <ProductPicker warehouseId={warehouseId} onSelect={addProduct} />
+    panelBody = <ProductPicker warehouseId={warehouseId} onSelect={product => editPanel(() => addProduct(product))} />
   }
   if (panelVisible && panel?.kind === 'compare' && initial) {
     panelBody = <CompareOrder id={initial.summary.Id} />
   }
   if (panelVisible && line) {
     panelBody = <SalesLineEditor line={line} disabled={frozen}
-      onChange={(field, raw) => setValue('lines', getValues('lines').map(item => item.LineId === line.LineId ? { ...item, [field]: raw } : item))}
-      onRemove={() => {
+      onChange={(field, raw) => editPanel(() => {
+        setValue('lines', getValues('lines').map(item => item.LineId === line.LineId ? { ...item, [field]: raw } : item))
+      })}
+      onRemove={() => editPanel(() => {
         setValue('lines', getValues('lines').filter(item => item.LineId !== line.LineId))
         focusTarget.current = document.getElementById(ids + '-add')
         closePanel()
-      }} />
+      })} />
   }
 
   return (
@@ -293,7 +319,9 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
             </div>
             <div className="field">
               <label htmlFor={ids + '-date'}>{t.date}</label>
-              <input id={ids + '-date'} type="date" value={orderDate} onChange={event => setValue('orderDate', event.target.value)} />
+              <input id={ids + '-date'} type="date" value={orderDate} onChange={event => {
+                if (canChangeDraft()) setValue('orderDate', event.target.value)
+              }} />
             </div>
           </div>
         </fieldset>
@@ -316,7 +344,7 @@ function DraftFormBody({ initial, canEdit, userId, draftId, remembered }: {
           {(notice || saveError) && <p className="field-error" role="alert">{notice || saveError}</p>}
           {unknown && <div className="outcome" role="alert"><strong>{t.unknown}</strong><p>{t.reconcile}</p></div>}
           {initial && conflict && <Button onClick={event => openPanel(event, { kind: 'compare' })}>{t.reviewCurrent}</Button>}
-          {canEdit && <Button type="submit" color="primary" block disabled={saving || unknown || conflict}>
+          {canEdit && <Button type="submit" color="primary" block disabled={frozen || conflict}>
             {saving ? t.saving : t.save}
           </Button>}
           {canEdit && <small>{t.discardHelp}</small>}

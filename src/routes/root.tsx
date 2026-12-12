@@ -48,6 +48,7 @@ function DemoControls() {
             void queryClient.invalidateQueries({ queryKey: ['mobile'] })
           }}>{label}</Button>
         ))}
+        <Button size="small" onClick={() => scenario.setRead('normal')}>{t.normalRead}</Button>
         {saves.map(([value, label]) => (
           <Button key={value} size="small" aria-pressed={saveMode === value} onClick={() => {
             scenario.setSave(value)

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { expect, it, vi } from 'vitest'
@@ -48,4 +48,33 @@ it('cancels an obsolete lookup, displays the current result and reports a read e
   await user.clear(input)
   await user.type(input, 'x')
   expect((await screen.findByRole('alert')).textContent).toContain('Không tìm thấy')
+})
+
+it('hides cached choices after a failed refetch and restores selection on retry', async () => {
+  const { gateway } = createMockGateway(0)
+  const client = createMobileQueryClient()
+  const session = createSessionStore(gateway, () => client.clear())
+  await session.refresh()
+  const memory = createDraftMemory()
+  const item = { Id: 2, Name: 'Khách thử' }
+  const found: Page<CustomerOption> = { items: [item], take: 6, skip: 0, total: 1 }
+  const search = vi.fn<() => Promise<Page<CustomerOption>>>().mockResolvedValue(found)
+  const onSelect = vi.fn()
+  render(<QueryClientProvider client={client}>
+    <GatewayContext.Provider value={{ gateway, session, memory }}>
+      <LookupPicker kind="customer" warehouseId={1} search={search} onSelect={onSelect} />
+    </GatewayContext.Provider>
+  </QueryClientProvider>)
+  expect(await screen.findByRole('button', { name: item.Name })).toBeTruthy()
+  search.mockRejectedValue(new GatewayError('ReadUnavailable'))
+  await act(() => client.invalidateQueries({ queryKey: ['mobile'] }))
+  expect((await screen.findByRole('alert')).textContent).toContain('Không tải được dữ liệu')
+  expect(screen.queryByRole('button', { name: item.Name })).toBeNull()
+  expect(onSelect).not.toHaveBeenCalled()
+  search.mockResolvedValue(found)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Thử lại' }))
+  await user.click(await screen.findByRole('button', { name: item.Name }))
+  expect(onSelect).toHaveBeenCalledWith(item)
+  expect(screen.queryByRole('alert')).toBeNull()
 })

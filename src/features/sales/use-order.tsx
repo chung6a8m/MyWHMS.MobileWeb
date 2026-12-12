@@ -25,6 +25,6 @@ export function OrderReadState({ result }: { result: ReturnType<typeof useOrder>
   const t = useMessages()
   return <section className="state-card">
     <Link className="back-link" to="/sales/orders">{t.back}</Link>
-    <ReadState pending={result.isPending} error={result.error} retry={() => void result.refetch()} />
+    <ReadState pending={result.isPending || result.isFetching} error={result.error} retry={() => void result.refetch()} />
   </section>
 }

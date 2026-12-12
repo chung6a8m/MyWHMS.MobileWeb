@@ -10,6 +10,7 @@ const vi = {
   expired: 'Phiên đã hết hạn', inactive: 'Tài khoản đang bị vô hiệu hóa', changed: 'Tài khoản đã thay đổi',
   mismatch: 'Phiên bản API chưa tương thích', reauth: 'Khôi phục phiên mô phỏng',
   genericError: 'Không tải được dữ liệu', warehouse: 'Kho', allWarehouses: 'Tất cả kho', chooseWarehouse: 'Chọn kho',
+  staleOrder: 'Đang hiển thị dữ liệu trước lần tải lỗi. Tải lại đơn để tiếp tục chỉnh sửa.',
   customer: 'Khách hàng', chooseCustomer: 'Chọn khách hàng', date: 'Ngày đơn', products: 'Hàng hóa',
   addProduct: 'Thêm sản phẩm', chooseProduct: 'Chọn sản phẩm', editLine: 'Sửa dòng hàng', edit: 'Sửa',
   quantity: 'Số lượng', price: 'Đơn giá', unit: 'Đơn vị', deleteLine: 'Xóa dòng', confirmDelete: 'Xác nhận xóa',
@@ -33,7 +34,7 @@ const vi = {
   stay: 'Tiếp tục sửa', leave: 'Rời đơn', cancel: 'Hủy',
   demoScenarios: 'Tình huống mô phỏng', switchAccount: 'Đổi tài khoản', expire: 'Hết phiên',
   revoke: 'Thu hồi quyền', loseAck: 'Mất phản hồi lưu', resetScenario: 'Phiên bình thường',
-  slowRead: 'Tải chậm', failedRead: 'Lỗi tải', invalidAck: 'Phản hồi HTML', revokeScope: 'Thu hồi kho',
+  slowRead: 'Tải chậm', failedRead: 'Lỗi tải', normalRead: 'Tải bình thường', invalidAck: 'Phản hồi HTML', revokeScope: 'Thu hồi kho',
   incompatible: 'Sai phiên bản', simulateConflict: 'Xung đột phiên bản', normalResponse: 'Phản hồi bình thường',
   demoRetention: 'Dữ liệu demo được giữ trong trang hiện tại.',
 }
@@ -48,6 +49,7 @@ const en: Record<keyof typeof vi, string> = {
   expired: 'Session expired', inactive: 'Account disabled', changed: 'Account changed',
   mismatch: 'Incompatible API version', reauth: 'Restore demo session',
   genericError: 'Failed to load data', warehouse: 'Warehouse', allWarehouses: 'All warehouses', chooseWarehouse: 'Choose warehouse',
+  staleOrder: 'Showing data from before the refresh failed. Refresh the order to resume editing.',
   customer: 'Customer', chooseCustomer: 'Choose customer', date: 'Order date', products: 'Items',
   addProduct: 'Add product', chooseProduct: 'Choose product', editLine: 'Edit line', edit: 'Edit',
   quantity: 'Quantity', price: 'Unit price', unit: 'Unit', deleteLine: 'Delete line', confirmDelete: 'Confirm deletion',
@@ -71,7 +73,7 @@ const en: Record<keyof typeof vi, string> = {
   stay: 'Keep editing', leave: 'Leave draft', cancel: 'Cancel',
   demoScenarios: 'Demo scenarios', switchAccount: 'Switch account', expire: 'Expire session',
   revoke: 'Revoke permissions', loseAck: 'Lose save response', resetScenario: 'Normal session',
-  slowRead: 'Slow reads', failedRead: 'Read error', invalidAck: 'HTML response', revokeScope: 'Revoke warehouse',
+  slowRead: 'Slow reads', failedRead: 'Read error', normalRead: 'Normal reads', invalidAck: 'HTML response', revokeScope: 'Revoke warehouse',
   incompatible: 'Incompatible version', simulateConflict: 'Revision conflict', normalResponse: 'Normal response',
   demoRetention: 'Demo data lasts for the current page.',
 }

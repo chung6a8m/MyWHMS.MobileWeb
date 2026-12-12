@@ -5,6 +5,7 @@ import { saveAckSchema } from '../../shared/api/contracts'
 import type { DraftSaveInput, SaveAck } from '../../shared/api/contracts'
 import { GatewayError } from '../../shared/api/errors'
 import type { ErrorCode } from '../../shared/api/errors'
+import type { DraftSubmission } from './draft-state'
 
 type SaveState =
   | { status: 'idle' | 'saving' | 'saved' | 'outcomeUnknown' }
@@ -28,7 +29,7 @@ function explicitRejection(error: unknown) {
   }
 }
 
-export function useSaveDraft(userId: string, draftId: string, onSaved: (ack: SaveAck) => void) {
+export function useSaveDraft(userId: string, draftId: string, onSaved: (ack: SaveAck, sent: DraftSubmission) => void) {
   const { gateway, session, memory } = useMobile()
   const [state, setState] = useState<SaveState>(() => ({
     status: memory.hasUnconfirmedSave(userId, draftId) ? 'outcomeUnknown' : 'idle',
@@ -39,7 +40,7 @@ export function useSaveDraft(userId: string, draftId: string, onSaved: (ack: Sav
     networkMode: 'always',
   })
 
-  async function save(input: DraftSaveInput) {
+  async function save(submission: DraftSubmission) {
     if (memory.hasUnconfirmedSave(userId, draftId)) return
     if (!navigator.onLine) {
       setState({ status: 'rejected', code: 'Offline' })
@@ -47,18 +48,19 @@ export function useSaveDraft(userId: string, draftId: string, onSaved: (ack: Sav
     }
     try {
       if (session.getSnapshot().context?.UserId !== userId) throw new GatewayError('AccountChanged')
-      session.ensureCanSave(input)
+      session.ensureCanSave(submission.input)
     } catch (error) {
       setState({ status: 'rejected', code: error instanceof GatewayError ? error.code : 'ValidationError' })
       return
     }
     const { generation } = session.getSnapshot()
-    memory.markUnconfirmed(userId, draftId)
+    const sent = structuredClone(submission)
+    if (!memory.beginSave(userId, draftId, sent.snapshot)) return
     setState({ status: 'saving' })
     let ack: SaveAck
     try {
-      const result = saveAckSchema.safeParse(await mutateAsync(input))
-      if (!result.success || (input.Id && result.data.Id !== input.Id)) throw new GatewayError('OutcomeUnknown')
+      const result = saveAckSchema.safeParse(await mutateAsync(sent.input))
+      if (!result.success || (sent.input.Id && result.data.Id !== sent.input.Id)) throw new GatewayError('OutcomeUnknown')
       ack = result.data
     } catch (error) {
       if (!session.isCurrentGeneration(generation)) return
@@ -78,7 +80,7 @@ export function useSaveDraft(userId: string, draftId: string, onSaved: (ack: Sav
     if (!session.isCurrentGeneration(generation)) return
     memory.clearUnconfirmed(userId, draftId)
     setState({ status: 'saved' })
-    onSaved(ack)
+    onSaved(ack, sent)
   }
 
   return { save, state }

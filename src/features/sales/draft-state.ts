@@ -1,9 +1,15 @@
 import type { DraftForm } from './draft-form'
+import type { DraftSaveInput } from '../../shared/api/contracts'
 
 export interface DraftSnapshot {
   form: DraftForm
   revision: string | undefined
   highestLineId: string | null
+}
+
+export interface DraftSubmission {
+  input: DraftSaveInput
+  snapshot: DraftSnapshot
 }
 
 export function createDraftMemory() {
@@ -16,13 +22,18 @@ export function createDraftMemory() {
       return entry ? structuredClone(entry) : undefined
     },
     write(userId: string, draftId: string, snapshot: DraftSnapshot) {
-      entries.set(key(userId, draftId), structuredClone(snapshot))
+      const draftKey = key(userId, draftId)
+      if (!unconfirmed.has(draftKey)) entries.set(draftKey, structuredClone(snapshot))
     },
     discard(userId: string, draftId: string) {
       if (!unconfirmed.has(key(userId, draftId))) entries.delete(key(userId, draftId))
     },
-    markUnconfirmed(userId: string, draftId: string) {
-      unconfirmed.add(key(userId, draftId))
+    beginSave(userId: string, draftId: string, snapshot: DraftSnapshot) {
+      const draftKey = key(userId, draftId)
+      if (unconfirmed.has(draftKey)) return false
+      entries.set(draftKey, structuredClone(snapshot))
+      unconfirmed.add(draftKey)
+      return true
     },
     clearUnconfirmed(userId: string, draftId: string) {
       unconfirmed.delete(key(userId, draftId))
