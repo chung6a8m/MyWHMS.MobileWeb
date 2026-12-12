@@ -31,3 +31,18 @@ Windows 10.0.26300, Node 24.23.0, npm 11.21.3, Vite 8.4.2, Caddy 2.11.2, Playwri
 | Regression và build | Typecheck/lint PASS, 28/28 unit, 14/14 Chromium demo và 1/1 Chromium live fixture. `npm run build` và `npm run build:demo` đều thành công. Vite cảnh báo bundle chính khoảng 522 kB sau minify ở cả hai mode. |
 
 Backend publish mới được dùng vì hai workspace có sẵn trỏ tới release trước MW-BE-01. Workspace cũ và dữ liệu thử được giữ nguyên. Caddy HTTPS dùng CA nội bộ, browser automation cho phép chứng chỉ thử nghiệm. Kiểm tra này xác nhận forwarded scheme và hành vi cookie tại laptop. Tin cậy CA trên thiết bị, điện thoại thật, Caddy phục vụ static artifact, rollout và rollback còn `NOT_VERIFIED`. Ghi Draft thật, quyền Sales cho người dùng thật và Owner acceptance chưa thuộc bằng chứng trên. CI của PR được theo dõi qua checks của PR.
+
+## Kiểm chứng lại sau review vòng 1
+
+**F03-01.** Chi tiết đơn live lấy kho, khách hàng, ngày, dòng hàng, trạng thái và tổng tiền từ cùng DTO Retrieve. Bài kiểm thử Chromium giữ phản hồi mới trong lúc UI hiển thị dữ liệu cache của cùng ID. Trên HEAD được review `478364237487c700f119e1931434090a8c5d8b32` khi gắn bài test mới, trạng thái và tổng tiền đã đổi nhưng kho vẫn cũ, khiến test FAIL. Test PASS sau khi tách màn chỉ xem khỏi form RHF. [Bài kiểm thử](../../tests/browser/mobile-live.spec.ts) · [Màn chỉ xem](../../src/features/sales/SalesOrderView.tsx).
+
+**F03-02.** Chạy lại luồng đọc qua Vite/Caddy trên client sạch `cab23398b33f09194d0f4473c4aa2977def4c4f1` và artifact backend `a4e97dcfbf9cece6e669bac209683628fe7c45a2` đã ghi ở trên. Fixture kiểm tra SHA-256 DLL backend đang nạp so với publish manifest. 14/14 ca PASS, có expected/observed theo từng ca. JSON chỉ chứa trường đã chọn từ response và các quan sát UI tổng hợp. SHA-256 của JSON là `cb7c555acb3702acaf144f08c3cf26af9cf8587912a6a5f52a5e34a28d87156f`. [Kết quả gốc đã loại dữ liệu nhạy cảm](evidence/mw-01b-review-runtime.json) · [Lệnh chạy lại và các bước kiểm tra](../../tests/integration/mw-01b/README.md).
+
+| Ca bổ sung | Thao tác và kết quả |
+|---|---|
+| `MW01B-G03-INACTIVE` | Vô hiệu hóa tài khoản thử qua endpoint quản trị, kiểm tra lại phiên trong tab đã đăng nhập. Bootstrap trả 401, header `AccountInactive` và JSON `NotLoggedIn`. UI báo tài khoản bị vô hiệu hóa và che màn được bảo vệ. |
+| `MW01B-G03-OFFLINE` | Đặt Chromium offline rồi kích hoạt lần kiểm tra phiên. Fetch Bootstrap báo `net::ERR_INTERNET_DISCONNECTED`. UI báo chưa kết nối, che nội dung và phục hồi phần xem trước của cùng tài khoản khi online lại. |
+| `MW01B-G05-CATALOG-REVOKED` | Thu hồi `MasterData:Read` và giữ quyền đọc đơn. Bootstrap 200 vẫn cho đọc đơn, Customer/Product List trả 400 `AccessDenied`, và UI che dữ liệu danh mục đã chọn. Sau khi cấp lại quyền, phần xem trước được phục hồi. |
+| `MW01B-G05-SALES-REVOKED` | Thu hồi `Warehouse:View` và giữ quyền đọc danh mục. Bootstrap 200 trả khả năng đọc đơn bằng false, SalesOrder/List trả 400 `AccessDenied`, và UI khóa màn được bảo vệ. Sau khi cấp lại quyền, phần xem trước được phục hồi. |
+
+Cùng candidate chạy typecheck, lint, 28/28 unit, 14/14 Chromium demo, 2/2 Chromium live fixture, build live và build demo. Manifest build SHA-256 lần này là `a0892e61d54bdb5957a998ebe26e794988f4be6aa5178a72eb24e684128d8353` (live) và `9239dddb069ca22a29774663198e17b0436c99d24af926492f899382f68f0884` (demo). Caddy trả 502 với body ngoài SPA khi dừng host. Bằng chứng vòng đầu giữ nguyên các SHA và giới hạn ở trên. Giới hạn HTTPS và thiết bị của profile dev tiếp tục áp dụng.
