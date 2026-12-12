@@ -28,9 +28,9 @@ HTTPS qua Caddy cần cấu hình forwarded headers ở host. Trial manager hi�
 
 ## 4. Giao diện lệnh cần tạo theo increment
 
-**Các lệnh npm dưới đây là contract dự kiến, chưa chạy được ở MW-00 vì chưa có `package.json`.**
+Các lệnh npm dưới đây đã được tạo cho MW-01A.
 
-| Lệnh dự kiến | Đầu ra / điều kiện |
+| Lệnh | Đầu ra / điều kiện |
 |---|---|
 | `npm ci` | Cài đúng lockfile; chỉ khi đổi dependency hoặc chưa có install phù hợp |
 | `npm run dev:demo` | UI fixture với nhãn “Dữ liệu mô phỏng”; Vite tại base `/m/` |
@@ -38,7 +38,7 @@ HTTPS qua Caddy cần cấu hình forwarded headers ở host. Trial manager hi�
 | `npm run typecheck` | Kiểm tra TypeScript strict |
 | `npm run lint` | Quy ước code, import và lỗi có ý nghĩa |
 | `npm run test:unit` | Vitest cho contract/session/form logic cần kiểm chứng |
-| `npm run test:e2e -- --project=chromium` | Browser suite đã chọn; dự án thật sẽ có cấu hình này |
+| `npm run test:e2e` | Browser suite Chromium ở 360, 390 và desktop; cài browser Playwright trước |
 | `npm run build:demo` | Artifact demo riêng `dist-demo`, có nhãn; không dùng làm release live |
 | `npm run build` | Artifact live trong `dist`; ghi version manifest, không chứa secret |
 
@@ -58,7 +58,7 @@ Trước khi chạy kiểm chứng, ghi increment, client candidate SHA, backend
 | DTO/decimal/save | Round-trip, precision, lỗi validation/revision, lost ACK; backend companion gate nếu cần |
 | Base path/Caddy/build/dependency | Build artifact, deep link, login/API/assets/HMR, compatibility và regression liên quan |
 
-MW-01A tạo CI frontend tối thiểu; chưa chạy suite SQL toàn backend từ repo UI. Chỉ gọi backend qualification khi có ảnh hưởng nghiệp vụ/security/schema cần kiểm chứng. Required checks thực tế và branch rules không bị bỏ qua bởi phân loại “frontend”. PR CI, main CI, laptop, browser emulation, thiết bị thật và target host là các mức bằng chứng riêng.
+MW-01A cung cấp CI frontend tối thiểu; chưa chạy suite SQL toàn backend từ repo UI. Chỉ gọi backend qualification khi có ảnh hưởng nghiệp vụ/security/schema cần kiểm chứng. Required checks thực tế và branch rules không bị bỏ qua bởi phân loại “frontend”. PR CI, main CI, laptop, browser emulation, thiết bị thật và target host là các mức bằng chứng riêng.
 
 Mỗi receipt cần: full client SHA, backend SHA/build ID, lock hash, command/selection, environment/browser/profile, fixture, expected/actual, failures và giới hạn. Không ghi “final HEAD PASS” khi runtime thực tế chạy một SHA khác; nêu delta và lý do reuse. Không ghi lại cookie, antiforgery token hay dữ liệu khách hàng thật trong log/evidence.
 

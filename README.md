@@ -11,11 +11,30 @@ Owner phê duyệt ngày **2026-12-12**:
 
 Định hướng kỹ thuật: `/m/` dành cho SPA, backend tiếp tục cung cấp MVC, đăng nhập và nghiệp vụ. Client gọi API qua URL cùng origin; dữ liệu và quyền được kiểm tra ở backend.
 
-## Trạng thái
+## Chạy MW-01A
 
-**MW-00 — DOCUMENTED.** Repo hiện chứa hồ sơ triển khai và quy ước Git. Chưa có ứng dụng, package lock, pipeline CI, launcher hay cấu hình Caddy đã chạy kiểm chứng. Mọi gate runtime bắt đầu ở `NOT_VERIFIED`; quyết định kiến trúc không phải nghiệm thu phần mềm.
+Dùng Node **24.23.0** và npm **11.21.3**. Cài từ lockfile rồi mở bản demo.
 
-Backend được đối chiếu tại [`4609ccafcf424718c17a11169769c552f1392ed1`](https://github.com/chung6a8m/MyWHMS/commit/4609ccafcf424718c17a11169769c552f1392ed1). Backend vẫn cần PR bổ sung hợp đồng SPA trước khi tích hợp thật; chưa có thay đổi backend trong repo này.
+```sh
+npm ci
+npm run dev:demo
+```
+
+Mở [http://127.0.0.1:5173/m/](http://127.0.0.1:5173/m/). Tài khoản Minh Anh tạo và sửa đơn ở Kho Bình Tân. Dùng **Tình huống mô phỏng** để đổi sang tài khoản Gia Hân chỉ đọc ở Kho Thủ Đức hoặc thử lỗi khi đang nhập. Các thay đổi demo tồn tại trong trang hiện tại và được tạo lại từ fixture khi tải lại.
+
+```sh
+npm run typecheck
+npm run lint
+npm run test:unit
+npm exec -- playwright install --only-shell chromium
+npm run test:e2e
+npm run build:demo
+npm run build
+```
+
+`build:demo` sinh `dist-demo`. `dev` và `build` bật live; `build` sinh `dist`, hiện **Chưa kết nối MyWHMS** cho đến khi có adapter tích hợp. Mỗi bản build có manifest riêng. Xem [hồ sơ kiểm chứng MW-01A](docs/acceptance/MW-01A.md).
+
+Backend tham chiếu tại SHA `4609ccafcf424718c17a11169769c552f1392ed1`. Hợp đồng bootstrap cần MW-BE-01 trước khi tích hợp. [MyWHMS baseline](https://github.com/chung6a8m/MyWHMS/tree/4609ccafcf424718c17a11169769c552f1392ed1).
 
 ## Đọc để triển khai
 
@@ -26,4 +45,4 @@ Backend được đối chiếu tại [`4609ccafcf424718c17a11169769c552f1392ed1
 5. [Dev trên laptop](docs/engineering/DEVELOPMENT_WORKFLOW.md), [triển khai Caddy](docs/engineering/DEPLOYMENT.md), [phụ thuộc](docs/engineering/DEPENDENCIES.md).
 6. [Roadmap](docs/roadmap/ROADMAP.md), [acceptance](docs/acceptance/ACCEPTANCE_MATRIX.md), [kế hoạch MW-01A](docs/superpowers/plans/2026-12-12-mobile-foundation.md).
 
-Mốc đầu tiên là **MW-01A: UI mẫu chạy độc lập với dữ liệu mô phỏng được ghi nhãn rõ**. Mốc dùng API thật cần hoàn thành hợp đồng backend, rồi kiểm chứng lưu/mở lại bản nháp và cấu hình cùng origin. Thực hiện từng increment qua PR độc lập; không tự triển khai production hoặc tự merge khi chưa có chỉ thị tương ứng.
+Mốc tiếp theo là MW-BE-01 cho hợp đồng backend và MW-01B cho tích hợp đọc cùng origin.

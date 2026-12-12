@@ -1,6 +1,6 @@
 # Màn mẫu bán hàng trên mobile web
 
-Ngày: 2026-12-12. Trạng thái: **DOCUMENTED — chưa triển khai/chưa nghiệm thu runtime**.
+Ngày: 2026-12-12. Trạng thái: **Đã có demo MW-01A**. Tích hợp và nghiệm thu với API thật còn trong các increment sau. [Hồ sơ MW-01A](../acceptance/MW-01A.md).
 
 Tài liệu này cụ thể hóa màn mẫu bằng React + TypeScript + Vite + Ant Design Mobile và TanStack Router/Query đã được Owner chọn. Các giới hạn MVP dưới đây là đề xuất triển khai để giữ increment nhỏ; không phải chính sách nghiệp vụ mới đã được Owner phê duyệt.
 

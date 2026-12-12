@@ -1,6 +1,6 @@
 # Mục lục triển khai
 
-Ngày lập: **2026-12-12**. Phạm vi hiện tại: hồ sơ **MW-00**, chưa triển khai runtime.
+Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00** và nền tảng demo **MW-01A**.
 
 | Tài liệu | Nội dung cần dùng |
 |---|---|
@@ -15,6 +15,7 @@ Ngày lập: **2026-12-12**. Phạm vi hiện tại: hồ sơ **MW-00**, chưa t
 | [Roadmap](roadmap/ROADMAP.md) | Increment, phụ thuộc backend và thứ tự hoàn thành |
 | [Acceptance matrix](acceptance/ACCEPTANCE_MATRIX.md) | Các gate MW-G01..MW-G10, bằng chứng và trạng thái |
 | [MW-01A implementation plan](superpowers/plans/2026-12-12-mobile-foundation.md) | Kế hoạch chi tiết cho foundation và màn mẫu có dữ liệu mô phỏng |
+| [MW-01A receipt](acceptance/MW-01A.md) | Phạm vi mô phỏng và kết quả kiểm chứng thực tế |
 | [Documentation baseline](acceptance/MW-00.md) | Phạm vi đối chiếu và kiểm tra cho commit tài liệu |
 
 ## Cách đọc trạng thái

@@ -1,6 +1,6 @@
 # Acceptance matrix — MyWHMS.MobileWeb
 
-Ngày: 2026-12-12. Bộ hồ sơ hiện tại là **DOCUMENTED**. Mọi gate runtime dưới đây bắt đầu ở **NOT_VERIFIED**; việc commit tài liệu không chuyển gate sang PASS.
+Ngày: 2026-12-12. Ma trận theo dõi gate đầy đủ của mẫu tích hợp. Xem phạm vi đã chạy riêng trong [hồ sơ MW-01A](MW-01A.md).
 
 Phạm vi sản phẩm: [màn mẫu bán hàng](../product/MOBILE_SALES_MVP.md). Hợp đồng liên quan: [API](../engineering/API_CONTRACT.md), [session và drafts](../engineering/SESSION_AND_DRAFTS.md). Backend tham chiếu: `4609ccafcf424718c17a11169769c552f1392ed1`; phải ghi SHA backend thực tế khi chạy.
 

@@ -26,12 +26,22 @@ Owner đã chốt tên công nghệ, chưa chốt exact version set. **MW-00 kh�
 
 Target kỹ thuật cho mẫu là React 19 với Ant Design Mobile v5 nếu bộ version stable vẫn phù hợp khi bắt đầu. Pin exact `react`/`react-dom` khớp nhau, TypeScript/Vite/TanStack/antd-mobile và các dependency trực tiếp vào `package.json`; commit lockfile, `.node-version`, `packageManager` và engines đã kiểm chứng. Record version, license và nguồn ở bảng dưới, không dùng `--force`/`--legacy-peer-deps` để che xung đột.
 
-| Hồ sơ cần điền tại MW-01A | Trạng thái MW-00 |
-|---|---|
-| Resolved package versions + registry/source links | Chưa resolve; nhiệm vụ đầu của plan |
-| Peer/engine compatibility và license inventory | Chưa kiểm chứng |
-| `npm ci`, typecheck, tests, build trên Windows/CI | `NOT_VERIFIED` |
-| Client bundle manifest và lock hash | Chưa tạo artifact |
+## Tập phiên bản MW-01A
+
+Node `24.23.0` (MIT) và npm `11.21.3` (Artistic-2.0) cùng pin với backend tham chiếu. Bảng ghi dependency trực tiếp. Phiên bản, URL tarball, integrity, license và ràng buộc của các package con nằm trong [lockfile](../../package-lock.json).
+
+| Nhóm | Phiên bản | Giấy phép và nguồn |
+|---|---|---|
+| React | `react`/`react-dom` 19.3.1, `@types/react` 19.3.3, `@types/react-dom` 19.3.0 | MIT · [React](https://www.npmjs.com/package/react/v/19.3.1) |
+| UI | `antd-mobile` 5.43.0 | MIT · [Ant Design Mobile](https://www.npmjs.com/package/antd-mobile/v/5.43.0) |
+| Router và Query | `@tanstack/react-router` 1.171.0, `@tanstack/react-query` 5.108.7 | MIT · [Router](https://www.npmjs.com/package/@tanstack/react-router/v/1.171.0) · [Query](https://www.npmjs.com/package/@tanstack/react-query/v/5.108.7) |
+| Form và validation | `react-hook-form` 7.93.0, `zod` 4.6.7 | MIT · [React Hook Form](https://www.npmjs.com/package/react-hook-form/v/7.93.0) · [Zod](https://www.npmjs.com/package/zod/v/4.6.7) |
+| Build và types | `vite` 8.4.2, `@vitejs/plugin-react` 6.3.1, `@types/node` 24.10.1, `typescript` 5.9.3 | MIT, TypeScript Apache-2.0 · [Vite](https://www.npmjs.com/package/vite/v/8.4.2) · [TypeScript](https://www.npmjs.com/package/typescript/v/5.9.3) |
+| Lint | `eslint` 10.17.0, `@eslint/js` 10.0.1, `typescript-eslint` 8.75.0, `eslint-plugin-react-hooks` 7.1.1, `globals` 17.15.0 | MIT · [ESLint](https://www.npmjs.com/package/eslint/v/10.17.0) · [typescript-eslint](https://www.npmjs.com/package/typescript-eslint/v/8.75.0) |
+| Unit/DOM | `vitest` 5.1.2, `jsdom` 31.2.0, `@testing-library/dom` 10.4.1, `@testing-library/react` 16.3.3, `@testing-library/user-event` 14.6.15 | MIT · [Vitest](https://www.npmjs.com/package/vitest/v/5.1.2) · [Testing Library](https://testing-library.com/) |
+| Browser | `@playwright/test` 1.66.0 | Apache-2.0 · [Playwright](https://www.npmjs.com/package/@playwright/test/v/1.66.0) |
+
+Vite, Vitest và jsdom chấp nhận Node 24.23.0. TypeScript 5.9.3 thuộc peer range `>=4.8.4 <6.1.0` của typescript-eslint 8.75.0. `react` và `react-dom` pin cùng phiên bản. Ant Design Mobile 5.43.0 chấp nhận React 19, song npm cảnh báo peer của `@react-spring/*` 9.6.1 và `staged-components` 1.1.3 do các package đó khai báo đến React 18. Giữ cấu hình renderer chính thức, kiểm tra các overlay đang dùng và lưu rõ giới hạn tại [hồ sơ MW-01A](../acceptance/MW-01A.md). [Adapter React 19](https://mobile.ant.design/guide/v5-for-19/).
 
 Tài liệu Ant Design Mobile v5 cung cấp `unstableSetRender` để cấu hình render với React 19. Dùng đúng hướng dẫn của version đã pin, không fork thư viện vì chưa tích hợp adapter. Kiểm tra Toast/Dialog mở-đóng nhiều lần, cleanup, StrictMode, focus và form callbacks. [Hướng dẫn chính thức](https://mobile.ant.design/guide/v5-for-19/).
 
