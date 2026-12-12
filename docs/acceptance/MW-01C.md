@@ -13,7 +13,7 @@ Windows 10.0.26300, Node 24.23.0, npm 11.21.3, .NET 10.0.16, Caddy 2.11.2, Vite 
 | SHA-256 DLL của backend đang chạy | `b2c9b5c840043d8dcd33020501f9aa75a1eab29e41b6c0638a98eef8b7418825` |
 | SHA-256 manifest publish backend | `1b96a61cafd1b8310adf7b1bc9db624d69fb0d25b135fbd986b5f9fdb3fbc3fe` |
 | SHA-256 lockfile | `b0d96fdf3a8187359a064981ff7895403bd58599b0f3d4dfc49875eff68eac44` |
-| SHA-256 JSON bằng chứng | `5e3c76d8dd3e1e518cce939a135eac71cff0069926a098006e8ac28a7ada1b3` |
+| SHA-256 JSON bằng chứng | `5e3c76d8dd3e1e518ccec939a135eac71cff0069926a098006e8ac28a7ada1b3` |
 
 **10/10 ca PASS** qua [runner](../../tests/integration/mw-01c/README.md). [JSON quan sát từng ca](evidence/mw-01c-runtime.json).
 
