@@ -20,19 +20,28 @@ Static shell có thể tải khi chưa đăng nhập; dữ liệu nghiệp vụ 
 
 ## 2. Chạy Caddy trial trên laptop
 
-Dùng Node **24.23.0**, npm **11.21.3** và Caddy **2.11.2**. Kiểm tra SHA-512 của gói Caddy theo checksum release trước khi giải nén. Khởi động MyWHMS từ bản publish có provenance `mobile-v1`, với workspace trial hiện có và cổng loopback thực tế. Giữ lại workspace khi dừng host. [Caddy v2.11.2](https://github.com/caddyserver/caddy/releases/tag/v2.11.2) · [Chạy lại kiểm chứng MW-01D](../../tests/integration/mw-01d/README.md).
+Dùng Node **24.23.0**, npm **11.21.3** và Caddy **2.11.2**. Kiểm tra SHA-512 của gói Caddy theo checksum release trước khi giải nén. Khởi động MyWHMS từ bản publish đã qualification cho `mobile-v1`, với workspace trial hiện có và cổng loopback thực tế. Giữ lại workspace khi dừng host. [Caddy v2.11.2](https://github.com/caddyserver/caddy/releases/tag/v2.11.2) · [Chạy lại kiểm chứng MW-01D](../../tests/integration/mw-01d/README.md).
 
 Từ checkout sạch chạy `npm run build`, hoặc tải artifact live do CI tạo. Thay đường dẫn và cổng trong ví dụ bằng giá trị thực tế. Dùng thư mục trial nằm ngoài artifact, trên cùng ổ đĩa cục bộ cho `current`, `releases` và `shared`.
 
 ```powershell
 $mobileTrial = '.local/mobile-trial'
-$backendManifest = 'C:/path/to/publish-provenance.json'
+$backendPublish = 'C:/path/to/release/published'
+$backendManifest = 'C:/path/to/release/publish-provenance.json'
+$backendPort = 5181
 $caddy = 'C:/path/to/caddy.exe'
-npm run trial -- activate dist $mobileTrial $backendManifest
-npm run trial -- serve $caddy $mobileTrial http://127.0.0.1:8080 5181
+npm run trial -- activate dist $mobileTrial $backendPublish $backendManifest
+npm run trial -- serve $caddy $mobileTrial http://127.0.0.1:8080 $backendPort $backendPublish $backendManifest
 ```
 
-Mở [http://127.0.0.1:8080/m/](http://127.0.0.1:8080/m/). Launcher kiểm tra phiên bản Caddy, chạy `validate`, rồi chạy Caddy foreground. Dừng Caddy bằng Ctrl+C trong terminal đó, sau đó dừng MyWHMS bằng cơ chế của host. Chạy lại cả hai với cùng thư mục trial, workspace và LocalDB để mở Draft đã lưu. Vite không tham gia profile này.
+Mở [http://127.0.0.1:8080/m/](http://127.0.0.1:8080/m/). `serve` đối chiếu HTML active với bản đã stage rồi kiểm tra lại các file publish đã chọn. Launcher kiểm tra phiên bản Caddy, chạy `validate`, rồi chạy Caddy foreground. Dừng Caddy bằng Ctrl+C trong terminal đó, sau đó dừng MyWHMS bằng cơ chế của host. Chạy lại cả hai với cùng thư mục trial, workspace và LocalDB để mở Draft đã lưu. Vite không tham gia profile này.
+
+### Đối chiếu tiến trình MyWHMS đang dùng
+
+Launcher xác minh file trên đĩa. Người vận hành đối chiếu thư mục đã xác minh với tiến trình giữ cổng MyWHMS trước mỗi lần activate, rollback hoặc mở lại Caddy. Lặp lại khi đổi backend. Bootstrap kiểm tra phiên bản API; SHA và checksum đến từ provenance của bản publish và đối chiếu tiến trình.
+
+- Với trial manager MyWHMS, chạy `Get-DevStatus.ps1 -Workspace <workspace>` sau khi start. Dùng `Release` từ trạng thái `READY` để chọn cặp `runtime/<Release>/published` và `runtime/<Release>/publish-provenance.json` trong workspace. Đối chiếu `RuntimeCommit` với `head` trong manifest và lấy cổng từ `Url`. Xác nhận `Pid` đúng `OwningProcess` của `Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $backendPort -State Listen`. Ghi release ID, PID, revision và các checksum launcher in ra. [Get-DevStatus tại SHA backend đã thử](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/scripts/dev/Get-DevStatus.ps1).
+- Với host chạy trực tiếp, dùng đường dẫn tuyệt đối tới `MyWHMS.Web.dll` trong thư mục publish được chọn. Lấy `OwningProcess` ở cổng loopback và đối chiếu đối số DLL của PID đó với đường dẫn đã dùng khi khởi động. Xem đối số cục bộ nếu cần, chỉ ghi PID, đường dẫn DLL và checksum vào receipt. Sau khi reopen, dùng PID mới và cùng workspace/LocalDB. [Đối chiếu PID theo kết nối trên Windows](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netstat).
 
 Thay origin bằng `https://127.0.0.1:8443` để thử TLS loopback, với forwarded headers được bật trên backend và proxy loopback được tin cậy. Caddy không tự cài CA. Thử riêng với browser tin CA nội bộ để kiểm chứng trust. `serve` giới hạn ở loopback; ca thiết bị cần origin LAN HTTPS có chủ đích theo [bước kiểm tra thiết bị](../../tests/integration/mw-01d/README.md#kiểm-tra-thiết-bị-thật).
 
@@ -82,12 +91,14 @@ Có thể dùng HTTP loopback để thử chức năng với trial hiện tại;
 
 Build CI lưu artifact `mywhms-mobile-<sha>` gồm `index.html`, `assets/` và `manifest.json`. Manifest ghi client commit, trạng thái checkout, lockfile, toolchain, build ID, base path, SHA-256 từng file và backend revision đích với hợp đồng `mobile-v1`. Cặp backend/artifact đã chạy được xác nhận riêng trong receipt. Giá trị `VITE_*` được coi là công khai.
 
-`activate` kiểm tra provenance backend đích, chế độ live, checkout sạch, layout, từng checksum và build ID. Script lưu release tại `releases/<buildId>` rồi thêm các bundle vào `shared/assets`. Nếu cùng tên mà khác bytes, lệnh dừng trước khi đổi HTML. NTFS cục bộ đã kiểm chứng hard link chỉ thêm file và rename cùng thư mục để thay `current/index.html` bằng file đã chuẩn bị. Có thể chạy lại cùng lệnh nếu bộ đọc hoặc trình quét khóa file đúng lúc đổi release. Caddy giữ nguyên tiến trình trong lúc chuyển.
+`activate` kiểm tra chế độ live, checkout sạch, layout, từng checksum frontend và build ID. Cả `activate` lẫn `serve` đòi provenance backend schema 2 với revision đích và inventory các file publish. Launcher tính lại SHA-256 của `MyWHMS.Web.dll`, `MyWHMS.Web.deps.json` và `MyWHMS.Web.runtimeconfig.json` từ thư mục backend được chọn. Dùng manifest đáng tin cậy từ quy trình qualification của MyWHMS để xác minh bộ file runtime này. [Nguồn schema provenance](https://github.com/chung6a8m/MyWHMS/blob/a4e97dcfbf9cece6e669bac209683628fe7c45a2/scripts/build/QualificationProvenance.ps1).
+
+Sau khi qua kiểm tra, `activate` lưu release tại `releases/<buildId>` rồi thêm các bundle vào `shared/assets`. Nếu trùng tên khác bytes, lệnh dừng trước khi đổi HTML. NTFS cục bộ đã kiểm chứng hard link chỉ thêm file và rename cùng thư mục để thay `current/index.html` bằng file đã chuẩn bị. Có thể chạy lại cùng lệnh nếu bộ đọc hoặc trình quét khóa file đúng lúc đổi release. Caddy giữ nguyên tiến trình trong lúc chuyển.
 
 Trong trial, giữ mọi release đã stage và toàn bộ assets phục vụ tab cũ đến khi kết thúc trial. `manifest.json` trong từng release ghi danh sách file đã giữ. Thao tác sau kích hoạt lại release trước sau khi đối chiếu provenance của backend đang dùng.
 
 ```powershell
-npm run trial -- activate "$mobileTrial/releases/<buildId-truoc>" $mobileTrial $backendManifest
+npm run trial -- activate "$mobileTrial/releases/<buildId-truoc>" $mobileTrial $backendPublish $backendManifest
 ```
 
 HTML có `Cache-Control: no-store`. Tab đang mở kiểm tra build ID khi trở lại foreground và mỗi phút khi đang hiển thị. Khi build đổi, banner nhắc hoàn tất đơn trước khi tải lại trang thủ công. Nếu chunk mất, router hiển thị lỗi và giữ nguyên document. Mẫu hiện tại không dùng service worker.

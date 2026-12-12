@@ -6,7 +6,7 @@
 
 Caddy tĩnh, build và route loading ảnh hưởng G01/G02/G08/G09. Smoke G03/G04/G06/G07 trên artifact kiểm tra MyWHMS cùng origin, dữ liệu chính xác và input trong tab. Quyền ở G05 dùng hợp đồng đã nghiệm thu và một tài khoản thường có scope kho. G10 giữ riêng cặp artifact, backend, kiểm chứng browser fixture và CI. [Ma trận nghiệm thu](ACCEPTANCE_MATRIX.md).
 
-Tái sử dụng bản publish và LocalDB từ MW-01B/C sau khi đối chiếu hợp đồng `mobile-v1` tại SHA merge backend và hash DLL chạy. Dùng bằng chứng HMR từ MW-01B, client `cab23398b33f09194d0f4473c4aa2977def4c4f1`. Các ca tài khoản/quyền và save outcome sâu giữ bằng chứng tích hợp MW-01C tại `fe62e5cf354cf166de5f8c5ea47499f6dcfcfdb1`, và hồi quy fixture tại `039299300b7d98d3a1efaf34be95154f5262340b`. Vòng MW-01D chọn smoke vì session, DTO, authorization và write adapter giữ nguyên. [MW-01B](MW-01B.md#closeout--2026-12-12) · [MW-01C](MW-01C.md#closeout--2026-12-12).
+Tái sử dụng bản publish và LocalDB từ MW-01B/C sau khi đối chiếu hợp đồng `mobile-v1` tại SHA merge backend. Dùng bằng chứng HMR từ MW-01B, client `cab23398b33f09194d0f4473c4aa2977def4c4f1`. Các ca tài khoản/quyền và save outcome sâu giữ bằng chứng tích hợp MW-01C tại `fe62e5cf354cf166de5f8c5ea47499f6dcfcfdb1`, và hồi quy fixture tại `039299300b7d98d3a1efaf34be95154f5262340b`. Vòng MW-01D chọn smoke vì session, DTO, authorization và write adapter giữ nguyên. [MW-01B](MW-01B.md#closeout--2026-12-12) · [MW-01C](MW-01C.md#closeout--2026-12-12).
 
 ## Lần chạy Caddy tĩnh ngày 2026-12-12
 
@@ -17,7 +17,7 @@ Windows 10.0.26300 trên NTFS, Node 24.23.0, npm 11.21.3, Vite 8.4.2, Caddy 2.11
 | A | `f8f220d42c260189eb67a5a3426d00a84d4df643` | `3825d5c272ec4628920bc5969c8c75f53a81008f3b49669fe25145ebf7ee90ec` | `30b17d81934648c5f566739930fa7d8c3d75a8a8ad216c520e6b10bd2097c36a` |
 | B | `0c5f37ec93b746544ee7936a80098ddc4de8fdd0` | `fa7da682873e52641016dad6dfd81e79752e09bfbc1f7bf0b20e5594f1527e75` | `da066abd2551b70cd27a356bc3341cabf23d51d4e7f00cef956720f5fedf7cd6` |
 
-Backend cho cả hai artifact là `a4e97dcfbf9cece6e669bac209683628fe7c45a2`, DLL SHA-256 `b2c9b5c840043d8dcd33020501f9aa75a1eab29e41b6c0638a98eef8b7418825`, publish manifest SHA-256 `1b96a61cafd1b8310adf7b1bc9db624d69fb0d25b135fbd986b5f9fdb3fbc3fe`. Lockfile SHA-256 `b0d96fdf3a8187359a064981ff7895403bd58599b0f3d4dfc49875eff68eac44`.
+Backend publish cho cả hai artifact có revision `a4e97dcfbf9cece6e669bac209683628fe7c45a2`, DLL SHA-256 `b2c9b5c840043d8dcd33020501f9aa75a1eab29e41b6c0638a98eef8b7418825`, publish manifest SHA-256 `1b96a61cafd1b8310adf7b1bc9db624d69fb0d25b135fbd986b5f9fdb3fbc3fe`. Lockfile SHA-256 `b0d96fdf3a8187359a064981ff7895403bd58599b0f3d4dfc49875eff68eac44`. Lần chạy này gọi Caddy trực tiếp và đọc hash DLL từ thư mục runtime. Bằng chứng lệnh public `serve` và assembly do tiến trình nạp nằm ở lượt kiểm chứng sau review.
 
 **12/12 ca PASS.** [JSON kết quả](evidence/mw-01d-runtime.json), SHA-256 `fac4bf4b79c5f21da9bb5b29836c717749264811ed225f840168031f96eef437`.
 
@@ -34,6 +34,19 @@ Backend cho cả hai artifact là `a4e97dcfbf9cece6e669bac209683628fe7c45a2`, DL
 | `MW01D-CANDIDATE-WRITE` | Release B cập nhật đơn trên backend đã mở lại tới revision `"3"`, Retrieve trả số lượng `"4.000001"`. |
 | `MW01D-CHROMIUM-VIEWPORTS` | Chromium mô phỏng 360 và 390 CSS px mở popup bằng bàn phím, focus ô tìm, dùng Back, focus trở về nút và không cuộn ngang trang. |
 | `MW01D-MISSING-CHUNK` | Chặn một lazy chunk của B bằng 404 trong Playwright. Route báo lỗi và phát sinh 0 request tải lại document. |
+
+## Kiểm chứng sau review vòng 1
+
+**F05-01.** Tại HEAD được review `29b300be02f679b9e4cc6f6b09182128e9903b84`, manifest thiếu inventory với đúng `head` vẫn kích hoạt được. Bản sửa buộc `activate`, rollback và `serve` nhận thư mục publish cùng manifest schema 2. Launcher kiểm tra revision đích và SHA-256 của DLL, deps và runtimeconfig từ thư mục được chọn. Runner xác nhận từ chối provenance thiếu mục DLL hoặc bản publish sai checksum. HTML active cũ giữ đúng checksum sau từng lần activate bị từ chối. `serve` từ chối bản publish sai trước khi mở cổng. Hướng dẫn vận hành ghi các bước đối chiếu PID và publish khi dùng MyWHMS trial manager hoặc host trực tiếp. [Finding F05-01](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/5#issuecomment-7651359519) · [Đối chiếu tiến trình MyWHMS](../engineering/DEPLOYMENT.md#đối-chiếu-tiến-trình-mywhms-đang-dùng).
+
+**F05-02.** Runner chạy đúng `npm run trial -- serve` trên HTTP/HTTPS loopback với thư mục trial có khoảng trắng. Managed host ban đầu báo `Assembly.Location` là `.local/mw-01b/fixture/runtime/MyWHMS.Web.dll`; hash khớp manifest và PID `17544` giữ cổng 5181. Sau khi dừng host, Bootstrap trả 502 trong khi HTML tĩnh còn phục vụ. Sau khi dừng `serve`, origin từ chối kết nối. Runner mở lại `serve` bằng PID mới, chạy `dotnet` với đường dẫn tuyệt đối của DLL đã xác minh và xác nhận PID mới `4732` giữ cổng 5181. Đăng nhập mới và Retrieve đúng toàn bộ Draft `9007199254741015`, revision `"2"`, trên cùng LocalDB. Fixture setup chỉ chạy trước lần khởi động đầu. [Finding F05-02](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/5#issuecomment-7651359519).
+
+**8/8 ca đã chọn PASS** trên Windows loopback. Runner và launcher ở SHA `03406ff825ce86a6f7b2c0957445928754bd8355`. Backend revision, publish manifest, DLL hash và toolchain giữ theo bảng trên. Artifact A dùng lại build đã thử; artifact B mới có cùng bundle với B cũ, build ID và manifest riêng. Bằng chứng 12/12 của lần đầu giữ nguyên và bao gồm các ca ngoài lượt review, như 403 giả lập, version mismatch, viewport và missing chunk. [JSON sau review](evidence/mw-01d-review-runtime.json), SHA-256 `fcc92f103075b615fc5d16c75d655ebdac948c5b840ddaf6ac4d334bd8ea550d`.
+
+| Artifact sau review | Client SHA | Build ID | SHA-256 manifest |
+|---|---|---|---|
+| A | `f8f220d42c260189eb67a5a3426d00a84d4df643` | `3825d5c272ec4628920bc5969c8c75f53a81008f3b49669fe25145ebf7ee90ec` | `30b17d81934648c5f566739930fa7d8c3d75a8a8ad216c520e6b10bd2097c36a` |
+| B | `03406ff825ce86a6f7b2c0957445928754bd8355` | `91364695fbdf9e6a1e71a764f451e777b0c30d64e26bfcdebcbf97e7ef1d6a63` | `a5d4a6c7e62d1e510369fe46fdcf049a611be2b2d264880b5bbbba358ec80ee9` |
 
 ## Build và hồi quy
 
