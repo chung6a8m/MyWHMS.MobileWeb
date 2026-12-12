@@ -28,7 +28,7 @@ Runner báo từng ca PASS và ghi JSON đã loại thông tin đăng nhập. M�
 Chạy truy vấn chỉ đọc trên database thử. Thay ID ví dụ bằng `Id` trong ca `MW01C-CREATE` của lần chạy cần đối chiếu.
 
 ```sql
-DECLARE @DraftId bigint = 9007199254741003;
+DECLARE @DraftId bigint = 9007199254741008;
 SELECT o.Id, o.State, o.Revision, o.ReservationOrderId,
        (SELECT COUNT(*) FROM dbo.InventoryReservation r
         WHERE r.WarehouseId = o.WarehouseId AND EXISTS

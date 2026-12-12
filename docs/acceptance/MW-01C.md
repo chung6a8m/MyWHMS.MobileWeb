@@ -8,12 +8,12 @@ Windows 10.0.26300, Node 24.23.0, npm 11.21.3, .NET 10.0.16, Caddy 2.11.2, Vite 
 
 | Thành phần | Định danh |
 |---|---|
-| Client đã chạy tích hợp | `0bb894a3c751847d1c71ad8b95da7e9a8b6ffd5c` |
+| Client đã chạy tích hợp | `fe62e5cf354cf166de5f8c5ea47499f6dcfcfdb1` |
 | Backend chạy trên cổng 5181 | `a4e97dcfbf9cece6e669bac209683628fe7c45a2`, qualification publish dùng lại từ MW-01B |
 | SHA-256 DLL của backend đang chạy | `b2c9b5c840043d8dcd33020501f9aa75a1eab29e41b6c0638a98eef8b7418825` |
 | SHA-256 manifest publish backend | `1b96a61cafd1b8310adf7b1bc9db624d69fb0d25b135fbd986b5f9fdb3fbc3fe` |
 | SHA-256 lockfile | `b0d96fdf3a8187359a064981ff7895403bd58599b0f3d4dfc49875eff68eac44` |
-| SHA-256 JSON bằng chứng | `a467a8dfce4175043e9aafc4cdacc68963ab52b9ac1e10a0b4af8a14ee78b71f` |
+| SHA-256 JSON bằng chứng | `5e3c76d8dd3e1e518cce939a135eac71cff0069926a098006e8ac28a7ada1b3` |
 
 **10/10 ca PASS** qua [runner](../../tests/integration/mw-01c/README.md). [JSON quan sát từng ca](evidence/mw-01c-runtime.json).
 
@@ -30,7 +30,11 @@ Windows 10.0.26300, Node 24.23.0, npm 11.21.3, .NET 10.0.16, Caddy 2.11.2, Vite 
 | MW-SAVE-01, G06/G07 | Runner lấy ACK từ backend rồi ngắt phản hồi tới trình duyệt. Retrieve độc lập mở đúng ID đã commit. UI hiện **Chưa rõ kết quả lưu**, giữ khóa Save sau reconnect, tổng cộng một Create. |
 | MW-SAVE-03 / MW-AUTH-02, G03/G05/G07 | Giữ ACK thật qua lúc tab MVC chuyển account. Tài khoản mới có form riêng. ACK cũ tới sau khi đổi account, không tạo toast hoặc đổi deep link. |
 
-Truy vấn chỉ đọc vào LocalDB sau run xác nhận đơn tổng hợp `9007199254741003` ở state `1`, revision `"3"`, `ReservationOrderId` null và 0 dòng reservation/ledger cho cặp kho/sản phẩm thử nghiệm. Các fixture và đơn thử vẫn nằm trong database. [Truy vấn tái kiểm tra](../../tests/integration/mw-01c/README.md#đối-chiếu-dữ-liệu-sau-lần-chạy).
+Truy vấn chỉ đọc vào LocalDB sau run xác nhận đơn tổng hợp `9007199254741008` ở state `1`, revision `"3"`, `ReservationOrderId` null và 0 dòng reservation/ledger cho cặp kho/sản phẩm thử nghiệm. Các fixture và đơn thử vẫn nằm trong database. [Truy vấn tái kiểm tra](../../tests/integration/mw-01c/README.md#đối-chiếu-dữ-liệu-sau-lần-chạy).
+
+## Build và hồi quy
+
+Typecheck, lint, 37/37 unit, 14/14 Chromium demo và 2/2 Chromium live fixture PASS trên `fe62e5cf354cf166de5f8c5ea47499f6dcfcfdb1`. `npm run build` và `npm run build:demo` PASS với checkout sạch tại cùng SHA. Vite cảnh báo bundle chính khoảng 525 kB sau minify. Manifest SHA-256 là `e0da33f41581fc4525b45125c2a9021d9729ce265c20172e96bdecd7e3983b36` (live) và `6d47e7e907b682c68fe5b3ea64c7a27d46a2d8d0c44c45504437899aec86312d` (demo).
 
 ## Giới hạn
 
