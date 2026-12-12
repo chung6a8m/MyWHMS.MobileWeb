@@ -31,6 +31,10 @@ export function createDraftMemory() {
     discard(userId: string, draftId: string) {
       if (!unconfirmed.has(key(userId, draftId))) entries.delete(key(userId, draftId))
     },
+    discardRecoveryInput(userId: string, draftId: string) {
+      // An explicit discard can remove the input while preserving the unknown-save lock.
+      entries.delete(key(userId, draftId))
+    },
     beginSave(userId: string, draftId: string, snapshot: DraftSnapshot) {
       const draftKey = key(userId, draftId)
       if (unconfirmed.has(draftKey)) return false

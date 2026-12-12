@@ -166,3 +166,160 @@ test('renders one consistent revision after revalidating a cached live order', a
     release()
   }
 })
+
+for (const mode of ['dirty', 'conflict', 'unknown'] as const) {
+  test(`recovers a ${mode} local Draft when the live order becomes read only`, async ({ page }) => {
+    const id = '9007199254740993'
+    const initial = {
+      Id: id, Revision: '5', Number: 'SO-51', State: 1,
+      WarehouseId: 1, WarehouseName: 'Kho đơn hiện tại', CustomerId: 10, CustomerName: 'Khách thử',
+      OrderDate: '2026-12-12T00:00:00',
+    }
+    const line = {
+      LineId: '1', ProductId: 11, ProductName: 'Sản phẩm thử', UnitMeasureId: 2, UnitName: 'Cái',
+      Quantity: '1.000000', UnitPrice: '9999999999999.999999',
+    }
+    const originalWarehouse = { Id: 1, Name: initial.WarehouseName }
+    const selectedWarehouse = { Id: 2, Name: 'Kho của bản nhập' }
+    let currentWarehouseAllowed = true
+    let selectedWarehouseAllowed = true
+    let canUpdate = true
+    let canReadCatalog = true
+    let account = '1'
+    let readOnly = false
+    const writes: unknown[] = []
+    await page.route('**/Services/Mobile/V1/Bootstrap', route => {
+      const expected = route.request().headers()['x-mywhms-account']
+      if (expected && expected !== account) {
+        return route.fulfill({ status: 409, json: { Error: { Code: 'AccountChanged' } } })
+      }
+      return route.fulfill({
+        headers: { 'Set-Cookie': 'CSRF-TOKEN=fixture-recovery; Path=/' },
+        json: {
+          SchemaVersion: 1, ApiContractVersion: 'mobile-v1', UserId: account,
+          Username: 'fixture', DisplayName: 'Fixture',
+          Permissions: canReadCatalog ? ['Warehouse:View', 'MasterData:Read'] : ['Warehouse:View'],
+          Capabilities: { CanReadSalesDrafts: true, CanCreateSalesDraft: false, CanUpdateSalesDraft: canUpdate },
+          Warehouses: [
+            ...(currentWarehouseAllowed ? [originalWarehouse] : []),
+            ...(selectedWarehouseAllowed ? [selectedWarehouse] : []),
+          ],
+          IssuedUtc: null, ExpiresUtc: null,
+        },
+      })
+    })
+    await page.route('**/Services/MasterData/Product/List', route => route.fulfill({
+      json: { Entities: [{ Id: 11, Physical: true, BaseUnitMeasureId: 2 }], TotalCount: 1 },
+    }))
+    await page.route('**/Services/Sales/SalesOrder/*', route => {
+      const path = route.request().url()
+      if (path.endsWith('/Retrieve')) {
+        if (!currentWarehouseAllowed) {
+          return route.fulfill({ status: 400, json: { Error: { Code: 'DocumentUnavailable' } } })
+        }
+        return route.fulfill({
+          json: {
+            Entity: readOnly ? { ...initial, Revision: '6', State: 2 } : initial,
+            Lines: [line], HasOpenDeliveries: false,
+          },
+        })
+      }
+      expect(path).toMatch(/\/(Create|Update)$/)
+      writes.push(route.request().postDataJSON())
+      if (mode === 'unknown') return route.abort('connectionreset')
+      return route.fulfill({ status: 400, json: { Error: { Code: 'SalesOrderRevisionConflict' } } })
+    })
+
+    const refresh = () => page.evaluate(() => window.dispatchEvent(new Event('online')))
+    const save = page.getByRole('button', { name: 'Lưu nháp', exact: true })
+    const recovery = page.getByRole('region', { name: 'Bản nhập trong tab' })
+    const current = page.getByText('Đã xác nhận', { exact: true })
+    const status = {
+      dirty: undefined,
+      conflict: 'Xung đột phiên bản',
+      unknown: 'Chưa rõ kết quả lưu',
+    }[mode]
+    const quantity = '7,654321'
+
+    await page.goto('/m/sales/orders/' + id)
+    await expect(save).toBeEnabled()
+    await page.getByRole('button', { name: originalWarehouse.Name }).click()
+    await page.getByRole('dialog').getByRole('button', { name: selectedWarehouse.Name }).click()
+    await page.getByRole('button', { name: 'Sửa ' + line.ProductName }).click()
+    await page.getByLabel('Số lượng').fill(quantity)
+    await page.getByRole('button', { name: 'Đóng bảng' }).click()
+    await expect(page.getByText(quantity, { exact: true })).toBeVisible()
+    if (mode !== 'dirty') {
+      await save.click()
+      await expect(save).toBeDisabled()
+      await expect(page.getByRole('button', { name: 'Xem bản hiện tại' })).toBeVisible()
+      expect(writes).toHaveLength(1)
+    }
+    const originalWriteCount = writes.length
+    readOnly = true
+    await refresh()
+    await expect(current).toBeVisible()
+    await expect(save).toHaveCount(0)
+    await expect(recovery).toBeVisible()
+    if (status) await expect(recovery.getByText(status, { exact: true })).toBeVisible()
+
+    async function openRecovery() {
+      await recovery.getByText('Xem nội dung đã nhập', { exact: true }).click()
+      await expect(recovery.getByText(quantity, { exact: true })).toBeVisible()
+      await expect(recovery.getByText(selectedWarehouse.Name, { exact: true })).toBeVisible()
+      await expect(page.getByText(line.Quantity, { exact: true })).toBeVisible()
+    }
+    await openRecovery()
+
+    if (mode === 'dirty') {
+      for (const setAllowed of [
+        (allowed: boolean) => { canUpdate = allowed },
+        (allowed: boolean) => { canReadCatalog = allowed },
+        (allowed: boolean) => { selectedWarehouseAllowed = allowed },
+        (allowed: boolean) => { currentWarehouseAllowed = allowed },
+      ]) {
+        setAllowed(false)
+        await refresh()
+        await expect(recovery).toHaveCount(0)
+        await expect(page.getByText(quantity, { exact: true })).toHaveCount(0)
+        await expect(save).toHaveCount(0)
+        setAllowed(true)
+        await refresh()
+        await expect(current).toBeVisible()
+        await openRecovery()
+      }
+      async function switchAccount(next: string) {
+        account = next
+        await refresh()
+        await expect(page.getByRole('heading', { name: 'Tài khoản đã thay đổi' })).toBeVisible()
+        await page.getByRole('button', { name: 'Tiếp tục với tài khoản hiện tại' }).click()
+        await expect(current).toBeVisible()
+      }
+      await switchAccount('2')
+      await expect(recovery).toHaveCount(0)
+      await expect(page.getByText(quantity, { exact: true })).toHaveCount(0)
+      await switchAccount('1')
+      await openRecovery()
+    }
+
+    await recovery.getByRole('button', { name: 'Bỏ bản nhập' }).click()
+    await page.getByRole('button', { name: 'Giữ bản nhập' }).click()
+    await expect(recovery.getByText(quantity, { exact: true })).toBeVisible()
+    await recovery.getByRole('button', { name: 'Bỏ bản nhập' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Bỏ bản nhập' }).click()
+    await expect(recovery).toHaveCount(0)
+    await refresh()
+    await expect(current).toBeVisible()
+    await expect(recovery).toHaveCount(0)
+    expect(writes).toHaveLength(originalWriteCount)
+
+    if (mode === 'unknown') {
+      readOnly = false
+      await refresh()
+      await expect(save).toBeDisabled()
+      await expect(page.getByText('Chưa rõ kết quả lưu', { exact: true })).toBeVisible()
+      await expect(page.getByText(quantity, { exact: true })).toHaveCount(0)
+      expect(writes).toHaveLength(originalWriteCount)
+    }
+  })
+}

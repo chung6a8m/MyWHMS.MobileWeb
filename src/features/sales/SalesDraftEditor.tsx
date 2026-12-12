@@ -13,7 +13,7 @@ import { Panel } from '../../shared/ui/Panel'
 import { ReadState } from '../../shared/ui/ReadState'
 import { CustomerPicker } from '../lookups/CustomerPicker'
 import { ProductPicker } from '../lookups/ProductPicker'
-import { blankDraft, canStartDraft, createPayload } from './draft-form'
+import { blankDraft, canStartDraft, canUpdateDraft, createPayload } from './draft-form'
 import type { DraftForm } from './draft-form'
 import type { DraftSnapshot, DraftSubmission } from './draft-state'
 import { LineFacts } from './LineFacts'
@@ -53,8 +53,7 @@ export function SalesDraftEditor({ initial, readFailed = false }: { initial: Ord
   const userId = context?.UserId ?? ''
   const draftId = initial?.summary.Id ?? 'new'
   const canEdit = initial
-    ? Boolean(context?.Capabilities.CanUpdateSalesDraft)
-      && (!live || Boolean(context?.Permissions.includes('MasterData:Read'))) && !initial.unsupported.length
+    ? canUpdateDraft(context, live) && !initial.unsupported.length
     : canStartDraft(context, live)
   const [remembered] = useState(() => canEdit ? memory.read(userId, draftId) : undefined)
   const permittedWarehouse = !remembered?.form.warehouseId ||

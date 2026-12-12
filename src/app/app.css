@@ -109,6 +109,9 @@ fieldset { padding: 0; margin: 0; min-inline-size: 0; border: 0; }
 .adm-button > span { overflow-wrap: anywhere; }
 .adm-button.adm-button-small { font-size: .85rem; }
 .draft-form { display: grid; gap: 12px; }
+.draft-recovery { margin-top: 12px; }
+.draft-recovery summary { min-height: 44px; align-content: center; cursor: pointer; }
+.draft-recovery .line-list { margin-top: 12px; }
 .surface, .state-card {
   padding: 14px;
   border-radius: 12px;

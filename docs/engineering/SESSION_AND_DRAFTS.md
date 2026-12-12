@@ -50,6 +50,8 @@ Chặn double-tap trong lúc một save đang chạy; giữ payload và revision
 
 MW-01C đặt timeout Save 30 giây. Trong preflight do Save khởi tạo, editor còn hiện snapshot đang gửi nhưng bị khóa. Nếu Bootstrap xác nhận cùng account và cùng phạm vi quyền, lần bấm Save hiện tại tiếp tục. Nếu context đổi, người dùng cần thao tác lại từ màn đã xác minh. Khi nhận ACK Update, client khóa chỉnh sửa cho tới khi Retrieve được revision đã nhận hoặc mới hơn.
 
+Khi Retrieve trả một đơn chỉ xem, tài khoản gốc có thể mở **Bản nhập trong tab** để so sánh với bản server. Phần này chỉ hiện khi tài khoản còn quyền đọc đơn, cập nhật Draft, đọc danh mục và truy cập cả kho của đơn hiện tại lẫn kho trong bản nhập. Bỏ bản nhập cần xác nhận. Nếu ACK trước đó bị mất, bỏ nội dung vẫn giữ khóa gửi lại trong tab.
+
 SalesOrder Create/Update baseline không có `OperationId` hay receipt tra cứu tương đương Post/Reverse của SalesDelivery. Với Update, có thể Retrieve theo Id để đối chiếu nhưng phải tính đến thay đổi đồng thời. Với Create mất ACK, việc xem danh sách theo khách/ngày chỉ hỗ trợ điều tra, không chứng minh duy nhất request đã/ chưa tạo đơn. Màn mẫu không tự retry và phải ghi giới hạn này; nếu cần tự phục hồi chắc chắn khi mất ACK, cần backend idempotency bổ sung với contract riêng. Nguồn: [Sales endpoints][sales], [native recovery contract][ux].
 
 ## 4. Tiêu chí kiểm chứng

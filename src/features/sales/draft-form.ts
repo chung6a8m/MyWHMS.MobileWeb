@@ -14,6 +14,11 @@ export function canStartDraft(context: MobileBootstrapV1 | null, live: boolean) 
     && (!live || context.Permissions.includes('MasterData:Read')))
 }
 
+export function canUpdateDraft(context: MobileBootstrapV1 | null, live: boolean) {
+  return Boolean(context?.Capabilities.CanReadSalesDrafts && context.Capabilities.CanUpdateSalesDraft
+    && (!live || context.Permissions.includes('MasterData:Read')))
+}
+
 function today() {
   const now = new Date()
   const two = (value: number) => String(value).padStart(2, '0')
