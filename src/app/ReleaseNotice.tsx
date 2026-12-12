@@ -37,11 +37,13 @@ export function ReleaseNotice() {
     const interval = window.setInterval(check, 60_000)
     document.addEventListener('visibilitychange', check)
     window.addEventListener('focus', check)
+    window.addEventListener('pageshow', check)
     return () => {
       request?.abort()
       window.clearInterval(interval)
       document.removeEventListener('visibilitychange', check)
       window.removeEventListener('focus', check)
+      window.removeEventListener('pageshow', check)
     }
   }, [])
 

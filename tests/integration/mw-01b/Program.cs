@@ -61,7 +61,7 @@ var start = new ProcessStartInfo("node") {
 start.ArgumentList.Add(Environment.GetEnvironmentVariable("MW01B_BROWSER")!);
 using var browser = Process.Start(start)!;
 await browser.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new {
-    passwords, accounts, sqlVersion, runtimeVersion = Environment.Version.ToString(),
+    passwords, accounts, sqlVersion, runtimeVersion = Environment.Version.ToString(), hostPid = Environment.ProcessId,
 }));
 using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(6));
 try {
@@ -69,6 +69,9 @@ try {
         if (line == "expire") {
             clock.Advance(TimeSpan.FromMinutes(31));
             await browser.StandardInput.WriteLineAsync("expired");
+        } else if (line == "stop-host" && Environment.GetEnvironmentVariable("MW01D_TRIAL_ROOT") is not null) {
+            await host.StopAsync();
+            await browser.StandardInput.WriteLineAsync("host-stopped");
         } else {
             Console.WriteLine(line);
         }
