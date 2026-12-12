@@ -39,6 +39,8 @@ npm run build
 
 ## Chạy tích hợp đọc MW-01B
 
+MW-01B đã **OWNER_ACCEPTED / CLOSED** ngày 2026-12-12 qua [PR #3](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/3), Main CI PASS, trong phạm vi đọc qua Caddy dev và dữ liệu tổng hợp. [Closeout](docs/acceptance/MW-01B.md#closeout--2026-12-12). Mốc tiếp theo là MW-01C; static artifact, thiết bị thật và production chưa được nghiệm thu.
+
 Khởi động MyWHMS với hợp đồng `mobile-v1`, chạy `npm run dev` và mở `/m/` qua Caddy. Người dùng đăng nhập ở trang MyWHMS, xem đơn theo phạm vi kho và tra cứu khách hàng, sản phẩm khi xem trước đơn mới. Lưu Draft thật thuộc MW-01C. [Hướng dẫn Caddy dev](docs/engineering/DEPLOYMENT.md#4-hai-profile-dev-trên-laptop) · [Hồ sơ MW-01B](docs/acceptance/MW-01B.md).
 
 ## Đọc để triển khai

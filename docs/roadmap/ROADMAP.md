@@ -1,6 +1,6 @@
 # Roadmap MyWHMS.MobileWeb
 
-Baseline hồ sơ **2026-12-12**. Backend khảo sát tại `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc. MW-01A đã **OWNER_ACCEPTED / CLOSED** trong phạm vi demo, MW-BE-01 đã **MERGED / MAIN CI VERIFIED**. MW-01B triển khai tích hợp đọc và đang chờ Owner nghiệm thu. [Hồ sơ MW-01A](../acceptance/MW-01A.md) · [Hồ sơ MW-01B](../acceptance/MW-01B.md).
+Baseline hồ sơ **2026-12-12**. Backend khảo sát tại `4609ccafcf424718c17a11169769c552f1392ed1`. MW-00 đã ghi nhận kiến trúc. MW-01A đã **OWNER_ACCEPTED / CLOSED** trong phạm vi demo, MW-BE-01 đã **MERGED / MAIN CI VERIFIED**. MW-01B đã **OWNER_ACCEPTED / CLOSED / MAIN CI VERIFIED** trong phạm vi tích hợp đọc qua Caddy dev. Mốc tiếp theo là MW-01C. [Hồ sơ MW-01A](../acceptance/MW-01A.md) · [Hồ sơ MW-01B](../acceptance/MW-01B.md).
 
 ## Mục tiêu sử dụng đầu tiên
 
@@ -11,8 +11,8 @@ Trên browser mobile, tài khoản thử có quyền phù hợp mở `/m/`, đă
 | **MW-00** | Tài liệu kiến trúc, API/session, laptop, roadmap, acceptance và hướng dẫn agent được commit | Hai Owner decisions | Kiểm tra tài liệu; không runtime PASS |
 | **MW-01A** (CLOSED) | UI mẫu độc lập: list/new/detail, popup lookup, editor; fixture rõ nhãn; toolchain/lockfile/CI tối thiểu | MW-00 | MW-G01, phần mô phỏng của G04/G06/G07/G08 |
 | **MW-BE-01** (OWNER_ACCEPTED / MERGED / MAIN CI VERIFIED) | Backend companion: bootstrap JSON versioned, lookup/projection và permission mapping đã xác định; tài liệu backend đồng bộ | MW-00; PR riêng trong MyWHMS | MW-G03/G04/G05, regression backend liên quan |
-| **MW-01B** | Client đăng nhập, bootstrap và tra cứu dữ liệu thật qua cùng origin; Caddy dev profile | MW-01A + MW-BE-01 | MW-G02/G03/G04/G05, account cache |
-| **MW-01C** | Create/Update/Retrieve Draft thật; revision conflicts, unknown save outcome, hết phiên và dữ liệu đang nhập | MW-01B | MW-G04/G05/G06/G07 |
+| **MW-01B** (CLOSED, Main CI PASS) | Client đăng nhập, bootstrap và tra cứu dữ liệu thật qua cùng origin; Caddy dev profile | MW-01A + MW-BE-01 | MW-G02/G03/G04/G05, account cache |
+| **MW-01C** (NEXT / PLANNED) | Create/Update/Retrieve Draft thật; revision conflicts, unknown save outcome, hết phiên và dữ liệu đang nhập | MW-01B | MW-G04/G05/G06/G07 |
 | **MW-01D** | Static artifact, Caddy trial, release/rollback, stop/reopen, browser/thiết bị thật và hồ sơ mẫu hoàn chỉnh | MW-01C | MW-G02/G08/G09/G10; tổng hợp mọi gate áp dụng |
 | **MW-02** | Mở rộng nghiệp vụ Sales đã được chọn: có thể gồm Confirm/cancel/close và quyền Sales riêng | Sau mẫu; cần chốt phạm vi nghiệp vụ | Gate hiện hữu + reservation/concurrency/security tương ứng |
 | **MW-03** | Khôi phục nháp bền/PWA hoặc tính năng field sales nếu có yêu cầu | Sau mẫu; cần contract dữ liệu offline | Storage/account lifecycle, migration, synchronization tương ứng |
@@ -45,6 +45,8 @@ Phải có task/PR riêng ở MyWHMS khi được giao thực hiện. Hồ sơ n
 Không cần BFF/JWT để thực hiện companion này. HTTPS/forwarded-header profile phải được xác định khi chuẩn bị Caddy dev; nếu trial manager thiếu cấu hình cần thiết, sửa bằng một phần việc backend có provenance, không sửa release thủ công.
 
 ## MW-01B — session và read integration
+
+**Closeout 2026-12-12:** Owner phê duyệt [PR #3](https://github.com/chung6a8m/MyWHMS.MobileWeb/pull/3) tại HEAD `6d995a953af72ad0f492167edc937fddecdb1fd0`; Main CI PASS tại merge `97726cfeeb664db36c646642a3e54daa24329889`. F03-01/F03-02 VERIFIED FIXED. Local integration 14/14 ca tại client `cab23398b33f09194d0f4473c4aa2977def4c4f1` với backend `a4e97dcfbf9cece6e669bac209683628fe7c45a2`; delta tới HEAD chỉ tài liệu/evidence. [Closeout và giới hạn](../acceptance/MW-01B.md#closeout--2026-12-12). Không mở rộng sang ghi thật, static artifact, thiết bị thật hoặc rollout.
 
 Profile live dùng transport `mobile-v1` cùng origin qua Caddy và giữ chính xác DTO chuỗi. Người dùng đăng nhập qua MVC, xem danh sách/chi tiết đơn và thử tra cứu kho/khách hàng/sản phẩm trong màn xem trước. Màn demo chạy bằng lệnh riêng. Lưu Draft thật thuộc MW-01C. [Hồ sơ kiểm chứng MW-01B](../acceptance/MW-01B.md) · [Caddy dev](../engineering/DEPLOYMENT.md#4-hai-profile-dev-trên-laptop).
 

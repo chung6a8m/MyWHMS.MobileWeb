@@ -2,7 +2,7 @@
 
 ## Trạng thái và nguồn chuẩn
 
-Tài liệu thiết kế ngày 2026-12-12. Backend đối chiếu: `chung6a8m/MyWHMS` tại **`4609ccafcf424718c17a11169769c552f1392ed1`**. Các endpoint trong mục 1 đã có trong source; chưa chạy kiểm chứng tích hợp MobileWeb. MW-BE-01 đã được triển khai và merge qua [MyWHMS PR #37](https://github.com/chung6a8m/MyWHMS/pull/37) tại `a4e97dcfbf9cece6e669bac209683628fe7c45a2`. Mục 2 là hợp đồng đã triển khai trên backend; [receipt](../acceptance/MW-BE-01.md) phân biệt bằng chứng backend, Main CI và client chưa kiểm chứng.
+Tài liệu thiết kế ngày 2026-12-12. Backend đối chiếu: `chung6a8m/MyWHMS` tại **`4609ccafcf424718c17a11169769c552f1392ed1`**. Các endpoint trong mục 1 đã có trong source ở baseline khảo sát; thời điểm khảo sát chưa chạy kiểm chứng tích hợp MobileWeb. MW-BE-01 đã được triển khai và merge qua [MyWHMS PR #37](https://github.com/chung6a8m/MyWHMS/pull/37) tại `a4e97dcfbf9cece6e669bac209683628fe7c45a2`. Mục 2 là hợp đồng đã triển khai trên backend; [receipt](../acceptance/MW-BE-01.md) phân biệt bằng chứng backend và Main CI với client. MW-01B đã OWNER_ACCEPTED / CLOSED cho tích hợp đọc qua Caddy dev trên backend merge này; [closeout](../acceptance/MW-01B.md#closeout--2026-12-12) ghi các SHA, profile và giới hạn. Create/Update thật chưa được kiểm chứng.
 
 Client gọi URL tương đối bắt đầu bằng `/Services/` hoặc `/Account/`, qua cùng origin. JSON dùng tên thuộc tính PascalCase đúng backend; không tự thêm wrapper `data`, chuyển toàn bộ ID thành số, hoặc đổi Sales request sang `SaveRequest.Entity`.
 
