@@ -10,7 +10,7 @@ Client gọi URL tương đối bắt đầu bằng `/Services/` hoặc `/Accoun
 
 | Endpoint | Request / response cần dùng | Quyền hoặc giới hạn |
 |---|---|---|
-| `GET /Account/SessionStatus` | `UserId`, `IssuedUtc`, `ExpiresUtc`, `AccountInactive`; các cờ `refreshToken`, `refreshAuthorization`, `refreshWarehouseScope` | `UserData`, `DeniedServiceActions`, `Warehouses` chỉ trả khi cờ tương ứng bật và `X-MyWHMS-Account` khớp principal. |
+| `GET /Account/SessionStatus` | Trả `UserId` (chuỗi rỗng khi chưa đăng nhập), `IssuedUtc`, `ExpiresUtc` và `AccountInactive`. Cờ `refreshToken=true` cấp cookie `CSRF-TOKEN`. | Khi `X-MyWHMS-Account` khớp principal, `refreshAuthorization=true` trả `UserData` và `DeniedServiceActions`, còn `refreshWarehouseScope=true` trả `Warehouses`. Đối chiếu `UserId` trên mỗi phản hồi trước khi dùng ngữ cảnh. |
 | `POST /Account/Login` | `{ Username, Password }`; thành công là `ServiceResponse` | Dùng cookie, antiforgery và rate limiter hiện có. Header expected-account được kiểm tra khi phục hồi phiên. |
 | `POST /Services/Sales/SalesOrder/List` | Serenity `ListRequest`; response `Entities` và thông tin phân trang | `Warehouse:View`; query đã lọc warehouse scope. |
 | `POST /Services/Sales/SalesOrder/Retrieve` | `{ Id }`; response `{ Entity, Lines, HasOpenDeliveries }` | `Warehouse:View` và scope; không phải chỉ một `Entity`. |
@@ -20,13 +20,13 @@ Client gọi URL tương đối bắt đầu bằng `/Services/` hoặc `/Accoun
 | `POST /Services/MasterData/Product/List` | Dùng `UnitPriceText`, `BaseUnitMeasureId`, `BaseUnitMeasureName` | `MasterData:Read`; tránh đọc giá qua JavaScript `number`. |
 | `POST /Services/MasterData/UnitMeasure/List` | Đơn vị tính | Dùng quyền đọc danh mục hiện có. |
 
-Nguồn: [SessionStatus][session], [Login][account], [Sales endpoints][sales-endpoints], [Sales DTO][sales-dto], [Sales details][sales-details], [Customer endpoint][customer], [Product row][product], [UnitMeasure endpoint][unit].
+[SessionStatus][session] · [Login][account] · [Sales endpoints][sales-endpoints] · [Sales list và warehouse scope][sales-lists] · [Sales DTO][sales-dto] · [Sales details][sales-details] · [Customer endpoint][customer] · [Product endpoint][product-endpoint] · [Product row][product] · [UnitMeasure endpoint][unit]
 
 Màn mẫu tạo đơn với đơn vị cơ sở, `TaxId: null`. Draft có thuế hoặc đơn vị khác chỉ đọc cho tới khi round-trip và lookup tương ứng được kiểm chứng; không âm thầm đổi dữ liệu. Nếu mở lựa chọn đơn vị quy đổi/thuế, qualification phải thêm `ProductUnitConversion/List` (`FactorText`) và `Settings/Tax/List` (`PercentageText`, quyền settings), hoặc projection hẹp được backend hỗ trợ. Không cấp thêm quyền quản trị chỉ để mở một picker.
 
 ### Giá trị, dòng hàng và trạng thái
 
-- `Id`, `Revision`, `LineId`: chuỗi số nguyên dương. `WarehouseId`, `CustomerId`, `ProductId`, `UnitMeasureId`, `TaxId`: số nguyên int32 theo DTO hiện có. `LineId` do client cấp, duy nhất trong đơn, giữ ổn định khi sửa/xóa/sắp xếp; không dùng vị trí hiển thị làm identity.
+- `Id`, `Revision` và `LineId` là chuỗi chữ số biểu diễn số nguyên dương trong miền Int64, tối đa `9223372036854775807`. `WarehouseId`, `CustomerId`, `ProductId`, `UnitMeasureId` và `TaxId` dùng int32 theo DTO, riêng `TaxId` có thể là `null`. Client cấp `LineId` duy nhất trong đơn và giữ ID của các dòng còn lại khi sửa, xóa hoặc sắp xếp.
 - `Quantity`, `UnitPrice`: chuỗi decimal invariant, dấu `.`, không phân tách hàng nghìn/ký hiệu mũ, tối đa 13 chữ số phần nguyên và 6 chữ số lẻ. Quantity > 0, UnitPrice >= 0. UI giữ chuỗi khi nhập; chuẩn hóa có chủ ý, không `parseFloat` rồi serialize lại.
 - `OrderDate`: ngày lịch `yyyy-MM-dd`, không đổi qua UTC làm lệch ngày. Ngày nhận từ `Entity.OrderDate` phải được adapter xác nhận định dạng thực tế trước khi đưa vào picker.
 - Draft có ít nhất một dòng hợp lệ. State backend: `Draft=1`, `Confirmed=2`, `Closed=3`, `Cancelled=4`. Màn mẫu chỉ Create/Update/Retrieve Draft; các state khác hiển thị read-only. Confirm có nghiệp vụ reservation, nằm ở MW-02.
@@ -76,9 +76,11 @@ Xử lý recovery, retry và mất ACK theo [Session and drafts](SESSION_AND_DRA
 [session]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Membership/Account/AccountPage.Session.cs
 [account]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Membership/Account/AccountPage.cs
 [sales-endpoints]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/SalesEndpoints.cs
+[sales-lists]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/SalesLists.cs
 [sales-dto]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/SalesRequests.cs
 [sales-details]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/SalesDetails.cs
 [customer]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/MasterData/Customer/CustomerEndpoint.cs
+[product-endpoint]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/MasterData/Product/ProductEndpoint.cs
 [product]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/MasterData/Product/ProductRow.cs
 [unit]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/MasterData/UnitMeasure/UnitMeasureEndpoint.cs
 [sales-row]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Sales/SalesOrderRow.cs

@@ -41,7 +41,7 @@ Các ca dưới đây bổ sung tiêu chí cho gate, không yêu cầu chạy m�
 | Increment | Phạm vi bằng chứng chính |
 |---|---|
 | MW-00 | DOCUMENTED cho bộ hồ sơ; không có runtime PASS. |
-| MW-01A | MW-G01, phần mock của G04/G06/G08; không tính là integration. |
+| MW-01A | MW-G01, phần mô phỏng của G04/G06/G07/G08 theo [kế hoạch MW-01A](../superpowers/plans/2026-12-12-mobile-foundation.md). Bằng chứng API thật thuộc các increment tích hợp. |
 | MW-BE-01 + MW-01B | Backend companion, API thật và bootstrap/lookups: G03/G04/G05. Backend companion có PR/evidence riêng. |
 | MW-01C | Draft thật và recovery: G04/G05/G06/G07; chạy lại G03 khi auth/session thay đổi. |
 | MW-01D | Bản build qua Caddy, laptop/thiết bị và release: G02/G08/G09; smoke lại G03/G06/G07 trên artifact bàn giao. |
