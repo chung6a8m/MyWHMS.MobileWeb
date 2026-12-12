@@ -37,6 +37,7 @@ const report = {
   caddy: execFileSync(process.env.MW01B_CADDY, ['version'], { encoding: 'utf8' }).trim(),
   profile: [plain, root],
   viewport: { width: 390, height: 844 },
+  browserIgnoresLocalCertificateErrors: true,
   fixture: 'MyWhmsMobileB_Trial, synthetic admin and separate warehouse grants for two regular users',
   cases: [],
 }
@@ -217,7 +218,7 @@ try {
   await page.getByRole('searchbox', { name: 'Tìm tên khách hàng' }).fill(name('Customer'))
   await page.getByRole('button', { name: name('Customer') }).click()
   await page.getByRole('button', { name: 'Thêm sản phẩm' }).click()
-  await page.getByRole('searchbox', { name: 'Tìm tên sản phẩm' }).fill('Paper')
+  await page.getByRole('searchbox', { name: 'Tìm tên sản phẩm' }).fill(run)
   await expect(page.getByRole('button', { name: new RegExp(name('Paper')) })).toBeVisible()
   await expect(page.getByText(name('Paper nonphysical'), { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: new RegExp(name('Paper')) }).click()
