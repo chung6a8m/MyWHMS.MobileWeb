@@ -2,7 +2,7 @@
 
 ## Phạm vi
 
-MW-01B triển khai state machine phiên cho đọc dữ liệu và xem trước đơn trong SPA. Ghi thật và xử lý kết quả ghi thuộc MW-01C. Baseline backend là `4609ccafcf424718c17a11169769c552f1392ed1`, với `mobile-v1` tại merge `a4e97dcfbf9cece6e669bac209683628fe7c45a2`. [Hồ sơ MW-01B](../acceptance/MW-01B.md) · [WHMS-UX-01][ux] · [Startup][startup].
+MW-01B triển khai state machine phiên cho đọc dữ liệu và xem trước đơn trong SPA. MW-01C dùng cùng phiên cho ghi Draft và xử lý kết quả ghi. Baseline backend là `4609ccafcf424718c17a11169769c552f1392ed1`, với `mobile-v1` tại merge `a4e97dcfbf9cece6e669bac209683628fe7c45a2`. [Hồ sơ MW-01B](../acceptance/MW-01B.md) · [Hồ sơ MW-01C](../acceptance/MW-01C.md) · [WHMS-UX-01][ux] · [Startup][startup].
 
 Màn mẫu giữ nội dung chưa lưu trong **bộ nhớ tab**. Draft đã được backend xác nhận lưu có thể mở lại từ server. Reload, đóng tab hoặc hệ điều hành thu hồi tab kết thúc bảo toàn dữ liệu chưa lưu; UI phải nói rõ. IndexedDB, service worker và đồng bộ offline thuộc MW-03, không được ngầm đưa vào MVP.
 
@@ -47,6 +47,8 @@ Chặn double-tap trong lúc một save đang chạy; giữ payload và revision
 | CSRF/phiên từ chối trước action | Khôi phục context; người dùng chủ động bấm Save lại, không tự replay. |
 | `SalesOrderRevisionConflict` | Giữ bản đang nhập riêng; tải bản hiện tại và cho người dùng quyết định đối chiếu. Không ghi đè hoặc chỉ thay revision rồi gửi lại. |
 | Mất kết nối/timeout/5xx/ACK không hợp lệ sau dispatch | Chuyển `OutcomeUnknown`; không kết luận “chưa lưu”. |
+
+MW-01C đặt timeout Save 30 giây. Trong preflight do Save khởi tạo, editor còn hiện snapshot đang gửi nhưng bị khóa. Nếu Bootstrap xác nhận cùng account và cùng phạm vi quyền, lần bấm Save hiện tại tiếp tục. Nếu context đổi, người dùng cần thao tác lại từ màn đã xác minh. Khi nhận ACK Update, client khóa chỉnh sửa cho tới khi Retrieve được revision đã nhận hoặc mới hơn.
 
 SalesOrder Create/Update baseline không có `OperationId` hay receipt tra cứu tương đương Post/Reverse của SalesDelivery. Với Update, có thể Retrieve theo Id để đối chiếu nhưng phải tính đến thay đổi đồng thời. Với Create mất ACK, việc xem danh sách theo khách/ngày chỉ hỗ trợ điều tra, không chứng minh duy nhất request đã/ chưa tạo đơn. Màn mẫu không tự retry và phải ghi giới hạn này; nếu cần tự phục hồi chắc chắn khi mất ACK, cần backend idempotency bổ sung với contract riêng. Nguồn: [Sales endpoints][sales], [native recovery contract][ux].
 

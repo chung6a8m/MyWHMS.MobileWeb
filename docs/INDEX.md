@@ -1,6 +1,6 @@
 # Mục lục triển khai
 
-Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER_ACCEPTED / CLOSED)**, backend **MW-BE-01 (Main CI PASS)** và tích hợp đọc **MW-01B (OWNER_ACCEPTED / CLOSED; Main CI PASS)**. MW-01C là increment tiếp theo.
+Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER_ACCEPTED / CLOSED)**, backend **MW-BE-01 (Main CI PASS)**, tích hợp đọc **MW-01B (OWNER_ACCEPTED / CLOSED; Main CI PASS)** và triển khai ghi Draft **MW-01C (REVIEW PENDING)**.
 
 | Tài liệu | Nội dung cần dùng |
 |---|---|
@@ -18,6 +18,7 @@ Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER
 | [MW-01A receipt](acceptance/MW-01A.md) | Phạm vi mô phỏng, kết quả kiểm chứng, Owner acceptance và closeout |
 | [MW-BE-01 receipt](acceptance/MW-BE-01.md) | Backend companion đã merge, provenance, quyền trial, Main CI và giới hạn |
 | [MW-01B receipt và closeout](acceptance/MW-01B.md#closeout--2026-12-12) | Client live, Caddy dev, kiểm chứng đọc, session, kho, provenance và Owner acceptance |
+| [MW-01C receipt](acceptance/MW-01C.md) | Ghi Draft, precision, xung đột, khóa phiên/quyền, mất ACK và bằng chứng Caddy dev |
 | [Documentation baseline](acceptance/MW-00.md) | Phạm vi đối chiếu và kiểm tra cho commit tài liệu |
 
 ## Cách đọc trạng thái
