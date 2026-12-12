@@ -51,6 +51,9 @@ function record(id, observed) {
 const pageErrors = []
 const commands = []
 page.on('pageerror', error => pageErrors.push(error.message))
+page.on('console', message => {
+  if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) pageErrors.push(message.text())
+})
 page.on('request', req => {
   if (/\/SalesOrder\/(Confirm|Cancel|Close)$/.test(req.url())) commands.push(req)
 })
@@ -176,7 +179,10 @@ try {
   await button('Xác nhận đơn').click()
   await expect(page.getByRole('dialog')).toContainText('giữ hàng cho toàn bộ đơn')
   assert(await page.evaluate(() => globalThis.document.documentElement.scrollWidth === globalThis.innerWidth))
-  if (process.env.MW02_SCREENSHOT) await page.screenshot({ path: process.env.MW02_SCREENSHOT })
+  if (process.env.MW02_SCREENSHOT) {
+    await continueAction.click({ trial: true })
+    await page.screenshot({ path: process.env.MW02_SCREENSHOT, animations: 'disabled' })
+  }
   const beforeConfirm = commands.length
   try {
     await continueAction.dblclick()
