@@ -1,8 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Button } from 'antd-mobile'
+import { useQueryClient } from '@tanstack/react-query'
+import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
 import { useMobile, useSession } from '../../app/gateway-context'
 import { useMessages } from '../../shared/i18n/messages'
+import type { PendingCompletion } from './draft-state'
 
 export function useDraftStorageStatus(userId: string, draftId: string) {
   const { memory } = useMobile()
@@ -22,7 +25,9 @@ export function DraftStorageGate({ draftId, warehouseId, allowed, children }: {
   const hasWarehouse = warehouseId === undefined ? Boolean(context?.Warehouses.length)
     : context?.Warehouses.some(warehouse => warehouse.Id === warehouseId)
   const eligible = Boolean(memory.durable && allowed && hasWarehouse)
-  const status = useDraftStorageStatus(context?.UserId ?? '', draftId)
+  const userId = context?.UserId ?? ''
+  const status = useDraftStorageStatus(userId, draftId)
+  const completion = useSyncExternalStore(memory.subscribe, () => memory.pendingCompletion(userId, draftId))
 
   useEffect(() => {
     const verified = session.getSnapshot().context
@@ -31,8 +36,7 @@ export function DraftStorageGate({ draftId, warehouseId, allowed, children }: {
     const current = () => active && session.isCurrentGeneration(generation)
     const permits = (warehouse: number | null | undefined) => warehouse == null ||
       verified.Warehouses.some(item => item.Id === warehouse)
-    void memory.restore(verified.UserId, draftId, record =>
-      permits(record.snapshot?.form.warehouseId) && permits(record.unconfirmed?.warehouseId), current)
+    void memory.restore(verified.UserId, draftId, permits, current)
       .then(() => { if (current()) setChecked(true) })
     return () => { active = false }
   }, [draftId, eligible, generation, memory, session])
@@ -42,5 +46,42 @@ export function DraftStorageGate({ draftId, warehouseId, allowed, children }: {
     <Link className="back-link" to="/sales/orders">{t.back}</Link>
     <p role="alert">{t.scope}</p>
   </section>
+  if (eligible && completion) return <DraftCompletionNotice userId={userId} draftId={draftId} completion={completion} />
   return children
+}
+
+function DraftCompletionNotice({ userId, draftId, completion }: {
+  userId: string; draftId: string; completion: PendingCompletion
+}) {
+  const { memory, session } = useMobile()
+  const { generation } = useSession()
+  const t = useMessages()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [working, setWorking] = useState(false)
+  const ack = typeof completion.resolution === 'string' ? undefined : completion.resolution
+  const receiptInTab = !completion.retainedReceipt
+
+  useBlocker({ enableBeforeUnload: receiptInTab, shouldBlockFn: () => false })
+
+  async function retry() {
+    if (working || !session.isCurrentGeneration(generation)) return
+    setWorking(true)
+    try {
+      if (ack) void queryClient.invalidateQueries({ queryKey: ['mobile'] })
+      if (await memory.retryCompletion(userId, draftId) && session.isCurrentGeneration(generation) && ack && draftId === 'new') {
+        await navigate({ to: '/sales/orders/$orderId', params: { orderId: ack.Id }, replace: true })
+      }
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return <section className="state-card">
+    <Link className="back-link" to="/sales/orders">{t.back}</Link>
+    <p role="alert">{ack ? t.draftAckCleanup : t.draftRejectedCleanup}</p>
+    {receiptInTab && <p>{t.draftReceiptInTab}</p>}
+    {ack && draftId === 'new' && <Link to="/sales/orders/$orderId" params={{ orderId: ack.Id }}>{t.openSavedDraft}</Link>}
+    <Button disabled={working} onClick={() => void retry()}>{t.retryDraftCleanup}</Button>
+  </section>
 }

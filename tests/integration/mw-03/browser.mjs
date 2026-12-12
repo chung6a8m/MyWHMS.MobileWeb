@@ -208,8 +208,75 @@ try {
   const saved = await user('Retrieve', { Id: ack.Id })
   assert.equal(saved.Entity.Revision, '3')
   assert.deepEqual(writes, ['Create', 'Update'])
-  assert.deepEqual(pageErrors, [])
   record('MW-RECOVER-04-ACK', { orderId: ack.Id, revision: '3', localSnapshotAfterReload: false, browserUpdates: 1 })
+
+  await page.getByLabel('Ngày đơn').fill('2026-12-13')
+  await expect(exact(page, stored)).toBeVisible()
+  await page.evaluate(() => {
+    const put = globalThis.IDBObjectStore.prototype.put
+    globalThis.IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'drafts' && !value.snapshot && !value.unconfirmed) throw new globalThis.DOMException('fixture', 'QuotaExceededError')
+      return put.call(this, value, key)
+    }
+  })
+  await save(page).click()
+  const cleanupWarning = exact(page, 'Máy chủ đã lưu đơn nháp. Chưa thể dọn bản nhập trên thiết bị.')
+  await expect(cleanupWarning).toBeVisible()
+  await page.reload()
+  await expect(cleanupWarning).toBeVisible()
+  await expect(exact(page, unknown)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Thử hoàn tất trên thiết bị' }).click()
+  await expect(page.getByLabel('Ngày đơn')).toHaveValue('2026-12-13')
+  await expect(save(page)).toBeEnabled()
+  await expect(exact(page, stored)).toHaveCount(0)
+  const repaired = await user('Retrieve', { Id: ack.Id })
+  assert.equal(repaired.Entity.Revision, '4')
+  assert.deepEqual(writes, ['Create', 'Update', 'Update'])
+  record('F07-01', { revision: '4', realAck: true, localCleanupErrorInjected: true, sameTabReloadRecoveredReceipt: true,
+    localCleanupRetried: true, replayedUpdates: 0 })
+
+  await page.getByLabel('Ngày đơn').fill('2026-12-14')
+  await expect(exact(page, stored)).toBeVisible()
+  await page.evaluate(() => {
+    const put = globalThis.IDBObjectStore.prototype.put
+    globalThis.IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'drafts' && value.snapshot?.form.orderDate === '2026-12-15') {
+        globalThis.IDBObjectStore.prototype.put = put
+        throw new globalThis.DOMException('fixture', 'QuotaExceededError')
+      }
+      return put.call(this, value, key)
+    }
+  })
+  await page.getByLabel('Ngày đơn').fill('2026-12-15')
+  await expect(page.getByRole('alert')).toContainText('Không thể kiểm tra hoặc giữ bản nhập')
+  const bootstrap = page.waitForResponse('**/Services/Mobile/V1/Bootstrap')
+  await page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event('online')))
+  await bootstrap
+  await expect(page.getByLabel('Ngày đơn')).toHaveValue('2026-12-15')
+  await expect(save(page)).toBeDisabled()
+  await page.getByRole('button', { name: 'Thử giữ bản nhập trên thiết bị' }).click()
+  await expect(exact(page, stored)).toBeVisible()
+  assert.deepEqual(writes, ['Create', 'Update', 'Update'])
+  record('F07-02', { storageWriteErrorInjected: true, newerInput: '2026-12-15', survivedServerSessionRefresh: true,
+    persistedOnLocalRetry: true, replayedUpdates: 0 })
+
+  await page.getByRole('link', { name: 'Về danh sách đơn' }).click()
+  const retrieve = '**' + sales + 'Retrieve'
+  await page.route(retrieve, route => route.fulfill({ status: 503, json: {} }))
+  const orderNumber = repaired.Entity.Number
+  await page.getByRole('link', { name: new RegExp(orderNumber) }).click()
+  const retry = page.getByRole('button', { name: 'Thử lại', exact: true })
+  await expect(retry).toBeVisible()
+  await expect(page.getByLabel('Ngày đơn')).toHaveCount(0)
+  await expect(exact(page, stored)).toHaveCount(0)
+  await page.unroute(retrieve)
+  await retry.click()
+  await expect(page.getByLabel('Ngày đơn')).toHaveValue('2026-12-15')
+  await expect(exact(page, stored)).toBeVisible()
+  assert.deepEqual(writes, ['Create', 'Update', 'Update'])
+  assert.deepEqual(pageErrors, [])
+  record('F07-03', { cachedOrderReopened: true, retrieve503Injected: true, restoreBlocked: true,
+    restoredAfterRealRetrieve: true, replayedUpdates: 0 })
   writeFileSync(process.env.MW01B_RESULT, JSON.stringify(evidence, null, 2) + '\n')
 } finally {
   input.close()

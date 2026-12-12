@@ -14,9 +14,9 @@ const productName = 'Hàng thử MW03'
 const originalDate = '2026-12-10'
 const editedDate = '2026-12-11'
 
-async function fixture(context: BrowserContext) {
+async function fixture(context: BrowserContext, holdAck?: Promise<void>) {
   const state = { account: 'A', warehouse: true, canEdit: true, online: true, revision: originalRevision, orderState: 1,
-    saveOutcome: 'ack' as 'ack' | 'lost' }
+    saveOutcome: 'ack' as 'ack' | 'lost', retrieveFails: false }
   const writes: { action: string; body: unknown }[] = []
   const line = { LineId: '9223372036854775806', ProductId: 3, ProductName: productName,
     UnitMeasureId: 4, UnitName: 'Cái', Quantity: '0.123456', UnitPrice: '9999999999999.999999' }
@@ -37,20 +37,22 @@ async function fixture(context: BrowserContext) {
     Entities: [{ Id: 3, Number: 'MW03P', Name: productName, Physical: true, BaseUnitMeasureId: 4, BaseUnitMeasureName: 'Cái',
       UnitPriceText: line.UnitPrice }], TotalCount: 1,
   } }))
-  await context.route('**/Services/Sales/SalesOrder/*', route => {
+  await context.route('**/Services/Sales/SalesOrder/*', async route => {
     const request = route.request()
     const action = request.url().split('/').at(-1)!
+    const order = { Id: id, Number: 'SO-MW03', Revision: state.revision, State: state.orderState, WarehouseId: 1,
+      WarehouseName: warehouseName, CustomerId: 2, CustomerName: customerName, OrderDate: originalDate + 'T00:00:00' }
+    if (action === 'List') return route.fulfill({ json: { Entities: [order], TotalCount: 1 } })
     if (action === 'Retrieve') {
-      return route.fulfill({ json: {
-        Entity: { Id: id, Number: 'SO-MW03', Revision: state.revision, State: state.orderState, WarehouseId: 1,
-          WarehouseName: warehouseName, CustomerId: 2, CustomerName: customerName, OrderDate: originalDate + 'T00:00:00' },
-        Lines: [line], HasOpenDeliveries: false,
-      } })
+      if (state.retrieveFails) return route.fulfill({ status: 503, json: {} })
+      return route.fulfill({ json: { Entity: order, Lines: [line], HasOpenDeliveries: false } })
     }
     writes.push({ action, body: request.postDataJSON() })
     if (state.saveOutcome === 'lost') return route.abort('connectionreset')
     if (action === 'Update') state.revision = (BigInt(state.revision) + 1n).toString()
-    return route.fulfill({ json: { Id: id, Revision: action === 'Create' ? '1' : state.revision, State: 1 } })
+    const ack = { Id: id, Revision: action === 'Create' ? '1' : state.revision, State: 1 }
+    if (holdAck) await holdAck
+    return route.fulfill({ json: ack })
   })
   return { state, writes }
 }
@@ -267,5 +269,132 @@ test('an obsolete account cannot restore after a delayed IndexedDB open', async 
   await delayed.getByRole('button', { name: 'Tiếp tục với tài khoản hiện tại' }).click()
   await expect(save(delayed)).toBeEnabled()
   await expect(delayed.getByText(customerName)).toHaveCount(0)
+  expect(writes).toEqual([])
+})
+
+test('F07-01 keeps a confirmed Create receipt when cleanup fails and repairs it without replay after reload', async ({ context, page }) => {
+  const { writes } = await fixture(context)
+  await page.goto(newOrder)
+  await fillNewDraft(page)
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'drafts' && !value.snapshot && !value.unconfirmed) throw new DOMException('fixture', 'QuotaExceededError')
+      return put.call(this, value, key)
+    }
+  })
+  await save(page).click()
+  const confirmation = page.getByText('Máy chủ đã lưu đơn nháp. Chưa thể dọn bản nhập trên thiết bị.')
+  await expect(confirmation).toBeVisible()
+  await expect(page.getByText(unknown, { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Mở đơn đã lưu' })).toHaveAttribute('href', existingOrder)
+  await expect(editLine(page)).toHaveCount(0)
+  await page.reload()
+  await expect(confirmation).toBeVisible()
+  await expect(editLine(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Thử hoàn tất trên thiết bị' }).click()
+  await expect(page).toHaveURL(existingOrder)
+  await page.goto(newOrder)
+  await expect(save(page)).toBeEnabled()
+  await expect(editLine(page)).toHaveCount(0)
+  await expect(page.getByText(unknown, { exact: true })).toHaveCount(0)
+  expect(writes.map(item => item.action)).toEqual(['Create'])
+})
+
+test('F07-01 a second tab can discard the submitted input without preventing ACK cleanup', async ({ context, page }) => {
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  const { writes } = await fixture(context, held)
+  try {
+    await page.goto(newOrder)
+    await fillNewDraft(page)
+    await save(page).click()
+    await expect.poll(() => writes.length).toBe(1)
+    const other = await context.newPage()
+    await other.goto(newOrder)
+    await expect(other.getByText(unknown, { exact: true })).toBeVisible()
+    await other.getByRole('button', { name: 'Bỏ bản nhập' }).click()
+    await inDialog(other, 'Bỏ bản nhập').click()
+    await expect(editLine(other)).toHaveCount(0)
+    release()
+    await expect(page).toHaveURL(existingOrder)
+    await other.reload()
+    await expect(save(other)).toBeEnabled()
+    await expect(editLine(other)).toHaveCount(0)
+    await expect(other.getByText(unknown, { exact: true })).toHaveCount(0)
+    expect(writes.map(item => item.action)).toEqual(['Create'])
+  } finally { release() }
+})
+
+test('F07-01 late ACK cannot clear a newer local draft for the same order', async ({ context, page }) => {
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  const { writes } = await fixture(context, held)
+  try {
+    await page.goto(existingOrder)
+    await verifyLocalDate(page)
+    await save(page).click()
+    await expect.poll(() => writes.length).toBe(1)
+    const other = await context.newPage()
+    await other.goto(existingOrder)
+    await expect(other.getByText(unknown, { exact: true })).toBeVisible()
+    await other.getByRole('button', { name: 'Xem bản hiện tại' }).click()
+    await other.getByRole('dialog').getByRole('button', { name: /dùng bản hiện tại/i }).click()
+    await inDialog(other, 'Bỏ bản nhập').click()
+    await expect(save(other)).toBeEnabled()
+    await date(other).fill('2026-12-13')
+    await expect(other.getByText(stored)).toBeVisible()
+    release()
+    await expect(page.getByText('Đã lưu đơn nháp')).toBeVisible()
+    await other.reload()
+    await expect(date(other)).toHaveValue('2026-12-13')
+    expect(writes.map(item => item.action)).toEqual(['Update'])
+  } finally { release() }
+})
+
+test('F07-02 a failed IndexedDB write preserves the newer input across session refresh', async ({ context, page }) => {
+  const { writes } = await fixture(context)
+  await page.goto(existingOrder)
+  await verifyLocalDate(page)
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'drafts' && value.snapshot?.form.orderDate === '2026-12-13') {
+        IDBObjectStore.prototype.put = put
+        throw new DOMException('fixture', 'QuotaExceededError')
+      }
+      return put.call(this, value, key)
+    }
+  })
+  await date(page).fill('2026-12-13')
+  await expect(page.getByRole('alert')).toContainText('Không thể kiểm tra hoặc giữ bản nhập')
+  const bootstrap = page.waitForResponse('**/Services/Mobile/V1/Bootstrap')
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await bootstrap
+  await expect(date(page)).toHaveValue('2026-12-13')
+  await expect(save(page)).toBeDisabled()
+  await page.getByRole('button', { name: 'Thử giữ bản nhập trên thiết bị' }).click()
+  await expect(page.getByText(stored)).toBeVisible()
+  await expect(save(page)).toBeEnabled()
+  await page.reload()
+  await expect(date(page)).toHaveValue('2026-12-13')
+  expect(writes).toEqual([])
+})
+
+test('F07-03 a cached order cannot unlock restore on a new visit when Retrieve fails', async ({ context, page }) => {
+  const { state, writes } = await fixture(context)
+  await page.goto(existingOrder)
+  await verifyLocalDate(page)
+  await page.getByRole('link', { name: 'Về danh sách đơn' }).click()
+  state.retrieveFails = true
+  await page.getByRole('link', { name: /SO-MW03/ }).click()
+  const retry = page.getByRole('button', { name: 'Thử lại', exact: true })
+  await expect(retry).toBeVisible()
+  await expect(date(page)).toHaveCount(0)
+  await expect(page.getByText(stored)).toHaveCount(0)
+  state.retrieveFails = false
+  await retry.click()
+  await expect(date(page)).toHaveValue(editedDate)
+  await expect(page.getByText(stored)).toBeVisible()
   expect(writes).toEqual([])
 })

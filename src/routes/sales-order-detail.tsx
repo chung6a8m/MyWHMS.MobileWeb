@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { useMobile, useSession } from '../app/gateway-context'
 import { DraftStorageGate, useDraftStorageStatus } from '../features/sales/DraftStorageGate'
@@ -25,6 +26,11 @@ function SalesOrderDetail({ orderId }: { orderId: string }) {
   const actions = useOrderActions(orderId, result)
   const storageStatus = useDraftStorageStatus(context?.UserId ?? '', orderId)
   const t = useMessages()
+  const [verifiedThisOpen, setVerifiedThisOpen] = useState(false)
+  const freshOrder = result.isFetchedAfterMount && result.isSuccess
+  useEffect(() => {
+    if (freshOrder) setVerifiedThisOpen(true)
+  }, [freshOrder])
   const hidesDocument = result.error instanceof GatewayError && [
     'NotFound', 'WarehouseScopeDenied', 'AccessRevoked', 'NotLoggedIn',
     'AccountChanged', 'AccountInactive', 'ContractMismatch',
@@ -32,20 +38,19 @@ function SalesOrderDetail({ orderId }: { orderId: string }) {
   if (!result.data || hidesDocument) return <OrderReadState result={result} />
   const canUpdate = canUpdateDraft(context, true)
   const editable = !live || (canUpdate && !result.data.unsupported.length)
-  if (memory.durable && canUpdate && ((!result.isFetchedAfterMount && result.isFetching) ||
-      (storageStatus === 'loading' && result.isRefetchError))) {
+  if (memory.durable && canUpdate && !verifiedThisOpen && !freshOrder) {
     return <OrderReadState result={result} />
   }
   const storageUnsafe = canUpdate && memory.durable && ['unavailable', 'otherTab', 'loading'].includes(storageStatus)
-  return <DraftStorageGate draftId={orderId} warehouseId={result.data.summary.WarehouseId}
-    allowed={canUpdate && (result.isSuccess || storageStatus !== 'loading')}>
+  return <DraftStorageGate draftId={orderId} warehouseId={result.data.summary.WarehouseId} allowed={canUpdate}>
     {storageUnsafe && !editable && <p role="alert">{storageStatus === 'otherTab' ? t.draftOtherTab : t.draftStorageError}</p>}
     {result.isRefetchError && <div className="state-card">
       <p>{editable ? t.staleOrder : t.staleOrderReadOnly}</p>
       <ReadState pending={result.isFetching} error={result.error}
         retry={() => void (actions.deliveryReviewRequired ? actions.review() : result.refetch())} />
     </div>}
-    {editable ? <SalesDraftEditor initial={result.data} readFailed={result.isRefetchError} actionLocked={actions.locked} />
+    {editable ? <SalesDraftEditor initial={result.data} readFailed={result.isRefetchError || memory.durable && result.isFetching}
+      actionLocked={actions.locked} />
       : <>
         <SalesOrderView order={result.data} />
         <SalesDraftRecovery order={result.data.summary} />

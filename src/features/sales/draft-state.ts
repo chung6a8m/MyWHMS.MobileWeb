@@ -1,7 +1,7 @@
 import type { DraftForm } from './draft-form'
 import type { DraftSaveInput } from '../../shared/api/contracts'
 import type { OrderAction } from '../../shared/api/order-actions'
-import type { createDraftStorage, SaveMarker, StoredDraft } from './draft-storage'
+import type { createDraftStorage, SaveMarker, SaveResolution } from './draft-storage'
 
 export interface DraftSnapshot {
   form: DraftForm
@@ -26,12 +26,21 @@ export type DraftStorageStatus = 'off' | 'loading' | 'ready' | 'writing' | 'stor
 interface StorageSlot {
   status: DraftStorageStatus
   stamp?: string
+  localOnly?: boolean
   queue: Promise<boolean>
+}
+
+export interface PendingCompletion {
+  marker: SaveMarker
+  resolution: SaveResolution
+  retainedReceipt: boolean
 }
 
 export function createDraftMemory(storage?: ReturnType<typeof createDraftStorage>) {
   const entries = new Map<string, DraftSnapshot>()
   const unconfirmed = new Map<string, SaveMarker>()
+  const pendingCompletions = new Map<string, PendingCompletion>()
+  const completing = new Map<string, Promise<boolean>>()
   const slots = new Map<string, StorageSlot>()
   const actions = new Map<string, OrderActionAttempt>()
   const deliveryReviews = new Set<string>()
@@ -53,7 +62,10 @@ export function createDraftMemory(storage?: ReturnType<typeof createDraftStorage
           return false
         }
         slot.stamp = next.stamp
-        if (slot.queue === work) slot.status = snapshot ? 'stored' : 'ready'
+        if (slot.queue === work) {
+          slot.localOnly = false
+          slot.status = snapshot ? 'stored' : 'ready'
+        }
         return true
       } catch {
         slot.status = 'unavailable'
@@ -67,18 +79,67 @@ export function createDraftMemory(storage?: ReturnType<typeof createDraftStorage
     return work
   }
 
+  function complete(draftKey: string, marker: SaveMarker, resolution: SaveResolution) {
+    const inProgress = completing.get(draftKey)
+    if (inProgress) return inProgress
+    const slot = slots.get(draftKey)
+    const attemptId = marker.attemptId
+    if (!storage || !attemptId) {
+      const entry = entries.get(draftKey)
+      if (typeof resolution === 'string' && entry) entry.conflict = resolution === 'conflict'
+      else entries.delete(draftKey)
+      unconfirmed.delete(draftKey)
+      notify()
+      return Promise.resolve(true)
+    }
+    const work = storage.complete(draftKey, attemptId, resolution).then(next => {
+      storage.forgetAck(attemptId)
+      pendingCompletions.delete(draftKey)
+      unconfirmed.delete(draftKey)
+      if (next?.snapshot) entries.set(draftKey, { ...next.snapshot, revision: next.snapshot.revision })
+      else entries.delete(draftKey)
+      if (slot) {
+        slot.localOnly = false
+        slot.stamp = next?.stamp
+        slot.status = next ? next.snapshot ? 'stored' : 'ready' : 'otherTab'
+      }
+      return true
+    }).catch(() => {
+      const retainedReceipt = typeof resolution !== 'string' && storage.retainAck(attemptId, resolution)
+      pendingCompletions.set(draftKey, { marker, resolution, retainedReceipt })
+      if (slot) slot.status = 'unavailable'
+      return false
+    }).finally(() => {
+      completing.delete(draftKey)
+      notify()
+    })
+    completing.set(draftKey, work)
+    if (slot) slot.queue = work
+    return work
+  }
+
   return {
     durable: Boolean(storage),
     storageStatus(userId: string, draftId: string): DraftStorageStatus {
       return storage ? slots.get(key(userId, draftId))?.status ?? 'loading' : 'off'
     },
-    async restore(userId: string, draftId: string, allows: (record: StoredDraft) => boolean, isCurrent: () => boolean) {
+    async restore(userId: string, draftId: string, permits: (warehouse: number | null | undefined) => boolean,
+      isCurrent: () => boolean) {
       if (!storage) return
       const draftKey = key(userId, draftId)
-      await slots.get(draftKey)?.queue
+      const previous = slots.get(draftKey)
+      await previous?.queue
       if (!isCurrent()) return
-      const slot: StorageSlot = { status: 'loading', queue: Promise.resolve(true) }
+      const slot: StorageSlot = {
+        status: 'loading', stamp: previous?.stamp, localOnly: previous?.localOnly, queue: Promise.resolve(true),
+      }
       slots.set(draftKey, slot)
+      if ((slot.localOnly && !permits(entries.get(draftKey)?.form.warehouseId)) ||
+          !permits(pendingCompletions.get(draftKey)?.marker.warehouseId)) {
+        slot.status = 'denied'
+        notify()
+        return
+      }
       try {
         const record = await storage.read(draftKey)
         if (!isCurrent() || slots.get(draftKey) !== slot) return
@@ -88,19 +149,36 @@ export function createDraftMemory(storage?: ReturnType<typeof createDraftStorage
           slot.status = 'unavailable'
           return
         }
-        if (record && !allows(record)) {
+        if (!permits(record?.snapshot?.form.warehouseId) || !permits(record?.unconfirmed?.warehouseId)) {
           slot.status = 'denied'
+          return
+        }
+        const marker = record?.unconfirmed
+        const receipt = marker?.attemptId ? storage.readAck(marker.attemptId) : undefined
+        const nextRevision = marker?.revision ? (BigInt(marker.revision) + 1n).toString() : '1'
+        if (marker && receipt && (isNew || receipt.Id === draftId) && receipt.Revision === nextRevision) {
+          unconfirmed.set(draftKey, marker)
+          pendingCompletions.set(draftKey, { marker, resolution: receipt, retainedReceipt: true })
+        }
+        if (pendingCompletions.has(draftKey)) {
+          slot.status = 'unavailable'
+          return
+        }
+        if (slot.localOnly) {
+          // Keeping the old stamp prevents retry from overwriting another tab's newer record.
+          slot.status = record?.stamp === slot.stamp ? 'unavailable' : 'otherTab'
           return
         }
         slot.stamp = record?.stamp
         const snapshot = record?.snapshot
         if (snapshot) entries.set(draftKey, { ...snapshot, revision: snapshot.revision })
         else entries.delete(draftKey)
-        if (record?.unconfirmed) unconfirmed.set(draftKey, record.unconfirmed)
+        if (marker) unconfirmed.set(draftKey, marker)
         else unconfirmed.delete(draftKey)
         slot.status = snapshot ? 'stored' : 'ready'
       } catch {
-        slot.status = 'unavailable'
+        slot.status = permits(entries.get(draftKey)?.form.warehouseId) &&
+          permits(unconfirmed.get(draftKey)?.warehouseId) ? 'unavailable' : 'denied'
       } finally {
         if (isCurrent()) notify()
       }
@@ -132,7 +210,10 @@ export function createDraftMemory(storage?: ReturnType<typeof createDraftStorage
       notify()
     },
     read(userId: string, draftId: string) {
-      const entry = entries.get(key(userId, draftId))
+      const draftKey = key(userId, draftId)
+      const completion = pendingCompletions.get(draftKey)
+      if (completion && typeof completion.resolution !== 'string') return undefined
+      const entry = entries.get(draftKey)
       return entry ? structuredClone(entry) : undefined
     },
     write(userId: string, draftId: string, snapshot: DraftSnapshot) {
@@ -141,9 +222,25 @@ export function createDraftMemory(storage?: ReturnType<typeof createDraftStorage
         const existed = entries.has(draftKey)
         const entry = structuredClone({ ...snapshot, conflict: entries.get(draftKey)?.conflict })
         entries.set(draftKey, entry)
+        const slot = slots.get(draftKey)
+        if (slot) slot.localOnly = true
         void store(draftKey, entry)
         if (!existed) notify()
       }
+    },
+    canRetryInput(userId: string, draftId: string) {
+      const draftKey = key(userId, draftId)
+      const slot = slots.get(draftKey)
+      return Boolean(slot?.localOnly && slot.status === 'unavailable' && !unconfirmed.has(draftKey))
+    },
+    retryInput(userId: string, draftId: string) {
+      const draftKey = key(userId, draftId)
+      const slot = slots.get(draftKey)
+      const snapshot = entries.get(draftKey)
+      if (!slot?.localOnly || slot.status !== 'unavailable' || !snapshot || unconfirmed.has(draftKey)) return
+      slot.queue = Promise.resolve(true)
+      slot.status = 'ready'
+      return store(draftKey, snapshot)
     },
     discard(userId: string, draftId: string) {
       const draftKey = key(userId, draftId)
@@ -163,10 +260,10 @@ export function createDraftMemory(storage?: ReturnType<typeof createDraftStorage
       notify()
       return true
     },
-    async beginSave(userId: string, draftId: string, snapshot: DraftSnapshot, warehouseId: number) {
+    async beginSave(userId: string, draftId: string, snapshot: DraftSnapshot, warehouseId: number, attemptId?: string) {
       const draftKey = key(userId, draftId)
       if (unconfirmed.has(draftKey)) return false
-      const marker = { warehouseId, revision: snapshot.revision }
+      const marker = { attemptId, warehouseId, revision: snapshot.revision }
       const entry = structuredClone(snapshot)
       unconfirmed.set(draftKey, marker)
       entries.set(draftKey, entry)
@@ -176,16 +273,18 @@ export function createDraftMemory(storage?: ReturnType<typeof createDraftStorage
       notify()
       return false
     },
-    async finishSave(userId: string, draftId: string, outcome: 'saved' | 'rejected' | 'conflict') {
+    finishSave(userId: string, draftId: string, attemptId: string | undefined, resolution: SaveResolution) {
       const draftKey = key(userId, draftId)
-      if (!unconfirmed.has(draftKey)) return
-      const entry = entries.get(draftKey)
-      const remaining = outcome === 'saved' || !entry ? undefined : { ...entry, conflict: outcome === 'conflict' }
-      await store(draftKey, remaining)
-      if (remaining) entries.set(draftKey, remaining)
-      else entries.delete(draftKey)
-      unconfirmed.delete(draftKey)
-      notify()
+      const marker = unconfirmed.get(draftKey)
+      return !marker || marker.attemptId !== attemptId ? Promise.resolve(true) : complete(draftKey, marker, resolution)
+    },
+    pendingCompletion(userId: string, draftId: string) {
+      return pendingCompletions.get(key(userId, draftId))
+    },
+    retryCompletion(userId: string, draftId: string) {
+      const draftKey = key(userId, draftId)
+      const pending = pendingCompletions.get(draftKey)
+      return pending ? complete(draftKey, pending.marker, pending.resolution) : Promise.resolve(false)
     },
     hasUnconfirmedSave(userId: string, draftId: string) {
       return unconfirmed.has(key(userId, draftId))

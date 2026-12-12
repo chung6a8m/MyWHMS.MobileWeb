@@ -151,6 +151,7 @@ function DraftFormBody({ initial, canEdit, readFailed, actionLocked, userId, dra
   const { save, state, resetSave } = useSaveDraft(userId, draftId, saved)
   const storageStatus = useDraftStorageStatus(userId, draftId)
   const storageUnsafe = storageStatus === 'unavailable' || storageStatus === 'otherTab'
+  const retryLocalInput = canEdit && !readFailed && memory.canRetryInput(userId, draftId)
   const saving = state.status === 'saving'
   const unknown = state.status === 'outcomeUnknown'
   const conflict = (state.status === 'rejected' && state.code === 'SalesOrderRevisionConflict') ||
@@ -424,6 +425,9 @@ function DraftFormBody({ initial, canEdit, readFailed, actionLocked, userId, dra
           {storageStatus === 'writing' && <small role="status">{t.draftStoring}</small>}
           {storageStatus === 'stored' && <small role="status">{t.draftStored}</small>}
           {storageUnsafe && <p role="alert">{storageStatus === 'otherTab' ? t.draftOtherTab : t.draftStorageError}</p>}
+          {retryLocalInput && <Button fill="outline" onClick={() => {
+            if (session.isCurrentGeneration(generation)) void memory.retryInput(userId, draftId)
+          }}>{t.retryDraftInput}</Button>}
           {memory.durable && dirty && !saving && !storageUnsafe && <Button fill="outline" disabled={discarding}
             onClick={() => void discardInput(initial)}>{t.discardRecovery}</Button>}
         </div>

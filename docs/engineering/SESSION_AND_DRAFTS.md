@@ -78,6 +78,10 @@ Client ghi dấu chờ đối chiếu trước khi dispatch Create/Update. Nếu
 
 IndexedDB thuộc origin và browser profile. Thử nghiệm dùng dữ liệu tổng hợp. Xóa dữ liệu website, chế độ riêng tư hoặc cơ chế thu hồi storage của browser có thể làm mất bản cục bộ và dấu đối chiếu. [Các ca nghiệm thu MW-03](../acceptance/MW-03.md).
 
+Mỗi lần gửi mới mang định danh cục bộ riêng trong dấu IndexedDB. ACK hợp lệ hoặc kết quả từ chối chỉ hoàn tất dấu khớp định danh, kể cả khi tab khác đã bỏ nội dung. Nếu IndexedDB lỗi sau ACK, client báo đơn đã được lưu và cho thử hoàn tất thao tác cục bộ. Trong thời gian chờ, `localStorage` giữ riêng ACK tối thiểu theo định danh lần gửi (`Id`, `Revision`, `State`). Client chỉ dùng dấu này khi khớp bản ghi của tài khoản, kho và revision đã xác minh, rồi xóa khi hoàn tất. Nếu cả hai vùng lưu trữ đều lỗi, ACK chỉ còn trong trang đang mở. Thử hoàn tất không gửi Create/Update.
+
+Nếu ghi snapshot thất bại, refresh phiên cùng tài khoản giữ phần nhập mới hơn trong RAM sau khi xác minh lại quyền và kho. Người dùng có thể thử ghi cục bộ với dấu phiên bản gốc. Khi tab khác đã ghi phiên bản mới, thao tác lưu tiếp tục khóa để bảo toàn bản đang giữ ở hai tab. Khi quay lại route của đơn đã có, lần mở mới phải nhận được Retrieve thành công trước khi đọc bản nhập vào editor, kể cả khi query cache còn dữ liệu từ lần mở trước.
+
 [ux]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/docs/engineering/WHMS-UX-01-SESSION.md
 [startup]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Initialization/Startup.cs
 [filter]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Common/Authentication/SessionRequestFilter.cs

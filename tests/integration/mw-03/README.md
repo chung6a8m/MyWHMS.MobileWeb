@@ -8,4 +8,6 @@ Dùng checkout frontend đã commit, Node/npm theo pin của repo, Chromium Play
 
 Runner xác minh SHA/hash publish và DLL, tạo dữ liệu tổng hợp mới, đọc Bootstrap với hai tài khoản thử và đổi grant kho. Ca mất ACK thực hiện Create trên backend rồi ngắt phản hồi ở trình duyệt. Ca cạnh tranh dùng một Update riêng thực sự qua backend. JSON báo số lệnh gửi từ trình duyệt và các revision đối chiếu. Chromium bỏ qua lỗi chứng chỉ loopback trong lượt chạy này.
 
+Các ca F07 dùng ACK Update thật, chèn lỗi ghi IndexedDB ở trình duyệt và chèn HTTP 503 cho lượt Retrieve khi mở lại route. Lượt Retry sau khi bỏ 503 đi qua backend thật. Bằng chứng fixture kiểm tra thêm race hai tab sau ACK Create và khi bản nhập mới hơn đã thay bản cũ.
+
 Để chạy fixture trình duyệt, đặt `VITE_MW03_DRAFT_RECOVERY=true` rồi chạy `npm run test:e2e:live -- --project=chromium`. Lượt này dùng Vite và response fixture để kiểm tra đầy đủ các ca cục bộ, offline và cạnh tranh giữa tab. Bỏ biến cho lượt regression live fixture mặc định. [Các ca và bằng chứng](../../../docs/acceptance/MW-03.md).

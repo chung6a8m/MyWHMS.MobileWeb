@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { entityId, int64Schema } from '../../shared/api/contracts'
+import { entityId, int64Schema, saveAckSchema } from '../../shared/api/contracts'
+import type { SaveAck } from '../../shared/api/contracts'
 import type { DraftSnapshot } from './draft-state'
 
 const lifetime = 24 * 60 * 60 * 1000
@@ -25,30 +26,50 @@ const recordSchema = z.strictObject({
   stamp: z.string().min(1),
   snapshot: snapshotSchema.optional(),
   expiresAt: z.int().positive().optional(),
-  unconfirmed: z.strictObject({ warehouseId: entityId, revision: int64Schema.optional() }).optional(),
+  unconfirmed: z.strictObject({
+    attemptId: z.uuid().optional(), warehouseId: entityId, revision: int64Schema.optional(),
+  }).optional(),
 }).refine(({ snapshot, expiresAt, unconfirmed }) => Boolean(snapshot) === Boolean(expiresAt) &&
   (!snapshot || !unconfirmed || (snapshot.revision === unconfirmed.revision &&
     snapshot.form.warehouseId === unconfirmed.warehouseId)))
 
 export type StoredDraft = z.infer<typeof recordSchema>
 export type SaveMarker = NonNullable<StoredDraft['unconfirmed']>
+export type SaveResolution = SaveAck | 'rejected' | 'conflict'
+
+const ackKey = (attemptId: string) => 'MyWHMS.MobileWeb.DraftAck.' + attemptId
+
+function nextRecord(snapshot?: DraftSnapshot, unconfirmed?: SaveMarker) {
+  return recordSchema.parse({ version: 1, stamp: crypto.randomUUID(), snapshot,
+    expiresAt: snapshot ? Date.now() + lifetime : undefined, unconfirmed })
+}
 
 export function createDraftStorage() {
   let database: Promise<IDBDatabase> | undefined
 
   function open() {
-    database ??= new Promise<IDBDatabase>((resolve, reject) => {
+    if (database) return database
+    const opening = new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('MyWHMS.MobileWeb.Drafts', 1)
       request.onupgradeneeded = () => request.result.createObjectStore(storeName).createIndex('expiry', 'expiresAt')
       request.onerror = () => reject(request.error)
       request.onblocked = () => reject(new Error('Draft storage upgrade blocked'))
       request.onsuccess = () => {
         const db = request.result
-        db.onversionchange = () => db.close()
+        if (database !== opening) {
+          db.close()
+          return
+        }
+        db.onversionchange = () => {
+          db.close()
+          if (database === opening) database = undefined
+        }
         resolve(db)
       }
     })
-    return database
+    database = opening
+    void opening.catch(() => { if (database === opening) database = undefined })
+    return opening
   }
 
   async function access<T>(key: string, sweep: boolean, update: (current: StoredDraft | undefined, store: IDBObjectStore) => T) {
@@ -96,11 +117,47 @@ export function createDraftStorage() {
     replace(key: string, expectedStamp: string | undefined, snapshot?: DraftSnapshot, unconfirmed?: SaveMarker) {
       return access(key, false, (current, store) => {
         if (current?.stamp !== expectedStamp) return null
-        const next = recordSchema.parse({ version: 1, stamp: crypto.randomUUID(), snapshot,
-          expiresAt: snapshot ? Date.now() + lifetime : undefined, unconfirmed })
+        const next = nextRecord(snapshot, unconfirmed)
         store.put(next, key)
         return next
       })
+    },
+    complete(key: string, attemptId: string, resolution: SaveResolution) {
+      return access(key, false, (current, store) => {
+        // Discard and expiry can change the snapshot independently of the attempt.
+        if (current?.unconfirmed?.attemptId !== attemptId) return null
+        const snapshot = typeof resolution === 'string' && current.snapshot
+          ? { ...current.snapshot, revision: current.snapshot.revision, conflict: resolution === 'conflict' }
+          : undefined
+        const next = nextRecord(snapshot)
+        store.put(next, key)
+        return next
+      })
+    },
+    readAck(attemptId: string) {
+      try {
+        const encoded = localStorage.getItem(ackKey(attemptId))
+        if (!encoded) return undefined
+        const result = saveAckSchema.safeParse(JSON.parse(encoded))
+        return result.success ? result.data : undefined
+      } catch {
+        return undefined
+      }
+    },
+    retainAck(attemptId: string, ack: SaveAck) {
+      try {
+        localStorage.setItem(ackKey(attemptId), JSON.stringify(ack))
+        return true
+      } catch {
+        return false
+      }
+    },
+    forgetAck(attemptId: string) {
+      try {
+        localStorage.removeItem(ackKey(attemptId))
+      } catch {
+        // Without a matching marker the receipt cannot be used by restore.
+      }
     },
   }
 }
