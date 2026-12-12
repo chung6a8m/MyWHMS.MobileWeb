@@ -14,7 +14,7 @@ Trên browser mobile, tài khoản thử có quyền phù hợp mở `/m/`, đă
 | **MW-01B** (CLOSED, Main CI PASS) | Client đăng nhập, bootstrap và tra cứu dữ liệu thật qua cùng origin; Caddy dev profile | MW-01A + MW-BE-01 | MW-G02/G03/G04/G05, account cache |
 | **MW-01C** (CLOSED, Main CI PASS) | Create/Update/Retrieve Draft thật, xử lý xung đột phiên bản, chưa rõ kết quả lưu và hết phiên | MW-01B | MW-G04/G05/G06/G07 và phần phiên ghi của G03 |
 | **MW-01D** (CLOSED, Main CI PASS) | Static artifact, Caddy trial, release/rollback và stop/reopen đã nghiệm thu trong phạm vi laptop Windows loopback; thiết bị thật và target host còn NOT_VERIFIED. | MW-01C | MW-G02/G08/G09/G10 cùng smoke tích hợp |
-| **MW-02** | Confirm, Cancel và Close đơn bán trên API hiện có, dùng dữ liệu tổng hợp | MW-01D + [OWN-MW-04](../decisions/OWNER_DECISIONS.md) | [Ca MW-02](../acceptance/MW-02.md) cho reservation, concurrency, quyền và recovery |
+| **MW-02** (LOCAL_VERIFIED) | Confirm, Cancel và Close đơn bán trên API hiện có, dùng dữ liệu tổng hợp | MW-01D + [OWN-MW-04](../decisions/OWNER_DECISIONS.md) | [Ca MW-02](../acceptance/MW-02.md) cho reservation, concurrency, quyền và recovery |
 | **MW-03** | Khôi phục nháp bền/PWA hoặc tính năng field sales nếu có yêu cầu | Sau mẫu; cần contract dữ liệu offline | Storage/account lifecycle, migration, synchronization tương ứng |
 
 MW-03 cần chốt phạm vi riêng. Thử nghiệm MW-02 dùng quyền Warehouse hiện hành. Vai trò Sales riêng và rollout production cần Owner decision riêng.
