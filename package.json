@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:live": "playwright test --config playwright.live.config.ts",
     "build": "vite build --mode live",
     "build:demo": "vite build --mode demo"
   },

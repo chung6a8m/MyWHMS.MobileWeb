@@ -1,5 +1,5 @@
 import { draftSaveSchema } from '../../shared/api/contracts'
-import type { CustomerOption, DraftSaveInput, OrderDetails, OrderLineView } from '../../shared/api/contracts'
+import type { CustomerOption, DraftSaveInput, MobileBootstrapV1, OrderDetails, OrderLineView } from '../../shared/api/contracts'
 import { normalizeDecimalInput } from '../../shared/api/decimal-input'
 
 export interface DraftForm {
@@ -7,6 +7,11 @@ export interface DraftForm {
   customer: CustomerOption | null
   orderDate: string
   lines: OrderLineView[]
+}
+
+export function canStartDraft(context: MobileBootstrapV1 | null, live: boolean) {
+  return Boolean(context?.Capabilities.CanCreateSalesDraft
+    && (!live || context.Permissions.includes('MasterData:Read')))
 }
 
 function today() {

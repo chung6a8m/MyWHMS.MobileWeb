@@ -1,10 +1,10 @@
 export type BlockedReason =
   | 'NotLoggedIn' | 'AccountChanged' | 'AccountInactive'
-  | 'AccessRevoked' | 'WarehouseScopeDenied' | 'ContractMismatch'
+  | 'AccessRevoked' | 'WarehouseScopeDenied' | 'ContractMismatch' | 'AntiforgeryRejected'
 
 export type ErrorCode = BlockedReason | 'BackendContractUnavailable' | 'ValidationError'
-  | 'SalesOrderRevisionConflict' | 'NotFound' | 'ReadUnavailable' | 'AntiforgeryRejected'
-  | 'OutcomeUnknown' | 'Offline'
+  | 'SalesOrderRevisionConflict' | 'NotFound' | 'ReadUnavailable'
+  | 'OutcomeUnknown' | 'Offline' | 'LoginRejected' | 'RateLimited' | 'WriteDisabled'
 
 export class GatewayError extends Error {
   constructor(public readonly code: ErrorCode) {

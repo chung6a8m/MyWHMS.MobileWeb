@@ -3,6 +3,7 @@ import { defineConfig } from '@playwright/test'
 const origin = 'http://127.0.0.1:4173'
 export default defineConfig({
   testDir: 'tests/browser',
+  testIgnore: 'mobile-live.spec.ts',
   fullyParallel: true,
   workers: 2,
   forbidOnly: Boolean(process.env.CI),

@@ -69,6 +69,8 @@ Lookup đã qualified trên backend: dùng POST Customer/List và Product/List, 
 
 Dùng bootstrap v1 cho live adapter thay vì đường khảo sát SessionStatus hai bước. Client production không tải Razor metadata, eval dynamic script hoặc import code Serenity UI.
 
+MW-01B dùng `SessionStatus?refreshToken=true` trước khi đăng nhập lại tại chỗ, sau đó kiểm tra lại `Bootstrap` với tài khoản đã xác nhận. SalesOrder List dùng phân trang, chọn cột tường minh, lọc kho qua `EqualityFilter` và tìm theo mã đơn hoặc tên khách hàng qua `Criteria`. Retrieve nhận `Entity`, `Lines` và `HasOpenDeliveries`. Adapter giữ ID, revision và số thập phân dưới dạng chuỗi, lấy phần ngày lịch từ giá trị ISO của Serenity và ánh xạ các trường tổng null hoặc được Serenity lược bỏ thành `null`. Đơn đã lưu chỉ xem trong MW-01B. [Live adapter](../../src/shared/api/live-gateway.ts) · [Sales list và warehouse scope][sales-lists] · [Sales details][sales-details].
+
 ## 3. Adapter, lỗi và tương thích
 
 Adapter ở `src/shared/api/` phải phân biệt endpoint đọc/ghi; List/Retrieve dùng POST nhưng vẫn là thao tác đọc. Response kiểm tra HTTP status, content type, JSON `Error`, header `X-MyWHMS-Session-Error`, rồi schema riêng của endpoint. JSON lỗi có thể đi cùng HTTP 400; không giả định mọi AccessDenied là 403. HTML login, JSON hỏng và acknowledgement thiếu Id/Revision không được báo lưu thành công. [Filter phiên][session-filter] và [Serenity authorization][service-auth] xác nhận các trường hợp này.

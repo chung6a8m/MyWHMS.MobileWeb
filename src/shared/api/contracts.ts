@@ -2,11 +2,11 @@ import { z } from 'zod'
 import { decimalPattern, isInt64 } from './decimal-input'
 
 export const int64Schema = z.string().refine(isInt64)
-const entityId = z.int32().positive()
+export const entityId = z.int32().positive()
 export const calendarDate = z.iso.date().refine(value => !value.startsWith('0000'))
 export const decimalText = z.string().regex(decimalPattern)
 
-const draftLineSchema = z.strictObject({
+export const draftLineSchema = z.strictObject({
   LineId: int64Schema,
   ProductId: entityId,
   UnitMeasureId: entityId,
@@ -35,8 +35,8 @@ export const mobileBootstrapSchema = z.object({
   SchemaVersion: z.literal(1),
   ApiContractVersion: z.literal('mobile-v1'),
   UserId: z.string().min(1),
-  Username: z.string().min(1),
-  DisplayName: z.string().min(1),
+  Username: z.string(),
+  DisplayName: z.string(),
   Permissions: z.array(z.string()),
   Capabilities: z.object({
     CanReadSalesDrafts: z.boolean(),
@@ -44,8 +44,8 @@ export const mobileBootstrapSchema = z.object({
     CanUpdateSalesDraft: z.boolean(),
   }),
   Warehouses: z.array(z.object({ Id: entityId, Name: z.string().min(1) })),
-  IssuedUtc: z.iso.datetime().nullable(),
-  ExpiresUtc: z.iso.datetime().nullable(),
+  IssuedUtc: z.iso.datetime({ offset: true }).nullable(),
+  ExpiresUtc: z.iso.datetime({ offset: true }).nullable(),
 })
 
 export type MobileBootstrapV1 = z.infer<typeof mobileBootstrapSchema>
@@ -68,6 +68,7 @@ export type OrderDetails = {
   summary: OrderSummary
   lines: OrderLineView[]
   taxId: number | null
+  hasOpenDeliveries?: boolean
   totals: { Subtotal: string | null; TaxAmount: string | null; Total: string | null }
   unsupported: ('tax' | 'unit' | 'state' | 'product' | 'metadata')[]
 }

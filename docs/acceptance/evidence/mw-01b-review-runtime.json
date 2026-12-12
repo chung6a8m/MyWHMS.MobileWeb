@@ -1,0 +1,219 @@
+{
+  "timestampUtc": "2026-12-12T09:41:43.946Z",
+  "clientTestedSha": "cab23398b33f09194d0f4473c4aa2977def4c4f1",
+  "backendTestedSha": "a4e97dcfbf9cece6e669bac209683628fe7c45a2",
+  "clientLockSha256": "b0d96fdf3a8187359a064981ff7895403bd58599b0f3d4dfc49875eff68eac44",
+  "backendPublishManifestSha256": "1b96a61cafd1b8310adf7b1bc9db624d69fb0d25b135fbd986b5f9fdb3fbc3fe",
+  "backendDllSha256": "b2c9b5c840043d8dcd33020501f9aa75a1eab29e41b6c0638a98eef8b7418825",
+  "node": "24.23.0",
+  "runtimeVersion": "10.0.16",
+  "os": "win32 10.0.26300",
+  "sqlVersion": "15.0.4382.1",
+  "caddy": "v2.11.2 h1:iOlpsSiSKqEW+SIXrcZsZ/NO74SzB/ycqqvAIEfIm64=",
+  "profile": [
+    "http://127.0.0.1:8080",
+    "https://127.0.0.1:8443"
+  ],
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "browserIgnoresLocalCertificateErrors": true,
+  "fixture": "MyWhmsMobileB_Trial, synthetic admin and separate warehouse grants for two regular users",
+  "cases": [
+    {
+      "id": "MW01B-ROUTING",
+      "result": "PASS",
+      "expected": "Preserve the query in the mobile redirect and route assets and services correctly",
+      "observed": [
+        {
+          "origin": "http://127.0.0.1:8080",
+          "mobileRedirect": 308,
+          "location": "/m/?lang=vi",
+          "missingAsset": 404,
+          "missingApi": 404,
+          "bootstrap": 401,
+          "bootstrapContentType": "application/json; charset=utf-8",
+          "mvcLoginModule": 200
+        },
+        {
+          "origin": "https://127.0.0.1:8443",
+          "mobileRedirect": 308,
+          "location": "/m/?lang=vi",
+          "missingAsset": 404,
+          "missingApi": 404,
+          "bootstrap": 401,
+          "bootstrapContentType": "application/json; charset=utf-8",
+          "mvcLoginModule": 200
+        }
+      ]
+    },
+    {
+      "id": "MW01B-HTTPS",
+      "result": "PASS",
+      "expected": "HTTPS forwarded to MyWHMS, secure auth and CSRF cookies, uncached Bootstrap",
+      "observed": {
+        "secureAuth": true,
+        "secureCsrf": true,
+        "cacheControl": "no-store"
+      }
+    },
+    {
+      "id": "MW01B-LOGIN-RETURN",
+      "result": "PASS",
+      "expected": "Native login returns to the exact mobile deep link with bound, read-only Retrieve",
+      "observed": {
+        "returnPath": "/m/sales/orders/9007199254740999",
+        "hmrOrigin": "wss://127.0.0.1:8443",
+        "expectedAccountMatched": true,
+        "csrfMatched": true,
+        "quantityText": "0.125000",
+        "priceText": "9999999999999.999999",
+        "totalLabel": "Chưa chốt",
+        "readOnlyLabel": "Chỉ xem"
+      }
+    },
+    {
+      "id": "MW01B-SERVICE-DENIALS",
+      "result": "PASS",
+      "expected": "Backend denies out-of-scope reads, mismatched accounts and invalid CSRF",
+      "observed": {
+        "outOfScope": {
+          "status": 400,
+          "code": "DocumentUnavailable"
+        },
+        "wrongAccount": {
+          "status": 409,
+          "code": "AccountChanged"
+        },
+        "invalidCsrf": {
+          "status": 400,
+          "code": "AntiforgeryRejected"
+        }
+      }
+    },
+    {
+      "id": "MW01B-LOOKUP",
+      "result": "PASS",
+      "expected": "Search orders and choose current warehouse, customer and a physical product at exact price",
+      "observed": {
+        "filteredOrderResponse": 200,
+        "selectedWarehouse": "MW01B Warehouse A d2d37c",
+        "selectedCustomer": "MW01B Customer d2d37c\n›",
+        "physicalProduct": "MW01B Paper d2d37c",
+        "nonphysicalProductShown": false,
+        "priceText": "9999999999999.999999"
+      }
+    },
+    {
+      "id": "MW-AUTH-01",
+      "result": "PASS",
+      "expected": "Expired ticket hides preview, other-account login is rejected, original account restores preview",
+      "observed": {
+        "advancedTicketClockMinutes": 31,
+        "expired": true,
+        "otherAccountRejected": true,
+        "originalPreviewRestored": true
+      }
+    },
+    {
+      "id": "MW-AUTH-02",
+      "result": "PASS",
+      "expected": "Cross-tab MVC account changes hide the old preview and partition input by account",
+      "observed": {
+        "changeDetected": true,
+        "oldPreviewHiddenWhileBlocked": true,
+        "oldPreviewHiddenForOtherAccount": true,
+        "originalPreviewRestoredOnReturn": true
+      }
+    },
+    {
+      "id": "MW01B-G03-OFFLINE",
+      "result": "PASS",
+      "expected": "An actual browser network failure during Bootstrap locks the preview; reconnect restores it",
+      "observed": {
+        "networkError": "net::ERR_INTERNET_DISCONNECTED",
+        "connectionScreenShown": true,
+        "priorPreviewHidden": true,
+        "originalPreviewRestored": true
+      }
+    },
+    {
+      "id": "MW01B-G05-CATALOG-REVOKED",
+      "result": "PASS",
+      "expected": "Catalog loss hides remembered catalog data and denies direct lookups while Sales read remains",
+      "observed": {
+        "bootstrap": 200,
+        "salesRead": true,
+        "catalogRead": false,
+        "customerDenied": {
+          "status": 400,
+          "code": "AccessDenied"
+        },
+        "productDenied": {
+          "status": 400,
+          "code": "AccessDenied"
+        },
+        "previewLocked": true,
+        "restoredAfterGrant": true
+      }
+    },
+    {
+      "id": "MW01B-G05-SALES-REVOKED",
+      "result": "PASS",
+      "expected": "Sales read loss removes the protected screen and denies direct List",
+      "observed": {
+        "bootstrap": 200,
+        "salesRead": false,
+        "salesDenied": {
+          "status": 400,
+          "code": "AccessDenied"
+        },
+        "protectedScreenHidden": true,
+        "restoredAfterGrant": true
+      }
+    },
+    {
+      "id": "MW-SCOPE-01",
+      "result": "PASS",
+      "expected": "Revoking the selected warehouse locks the preview without switching warehouses",
+      "observed": {
+        "alert": "Kho này nằm ngoài phạm vi tài khoản.",
+        "revokedWarehouseShown": false,
+        "priorPreviewHidden": true
+      }
+    },
+    {
+      "id": "MW01B-CONTRACT-MISMATCH",
+      "result": "PASS",
+      "expected": "An injected unsupported schema locks protected views",
+      "observed": {
+        "profile": "HTTP response modified through Chromium routing",
+        "schemaVersion": 2,
+        "protectedScreenHidden": true
+      }
+    },
+    {
+      "id": "MW01B-G03-INACTIVE",
+      "result": "PASS",
+      "expected": "An inactive principal is identified by the session error header and sees no protected data",
+      "observed": {
+        "httpStatus": 401,
+        "sessionError": "AccountInactive",
+        "jsonError": "NotLoggedIn",
+        "inactiveScreenShown": true,
+        "protectedScreenHidden": true
+      }
+    },
+    {
+      "id": "MW01B-NO-WRITES",
+      "result": "PASS",
+      "expected": "The mobile journey emits no order mutations or browser page errors",
+      "observed": {
+        "salesOrderWrites": 0,
+        "pageErrors": 0
+      }
+    }
+  ],
+  "browser": "Chromium 160.0.8195.19"
+}

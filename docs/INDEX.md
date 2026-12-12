@@ -1,6 +1,6 @@
 # Mục lục triển khai
 
-Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, nền tảng demo **MW-01A (OWNER_ACCEPTED / CLOSED trong phạm vi demo)** và receipt backend **MW-BE-01 (OWNER_ACCEPTED / MERGED; Main CI pending)**.
+Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, demo **MW-01A (OWNER_ACCEPTED / CLOSED)**, backend **MW-BE-01 (Main CI PASS)** và tích hợp đọc **MW-01B**.
 
 | Tài liệu | Nội dung cần dùng |
 |---|---|
@@ -17,6 +17,7 @@ Ngày lập: **2026-12-12**. Repo gồm hồ sơ **MW-00**, nền tảng demo **
 | [MW-01A implementation plan](superpowers/plans/2026-12-12-mobile-foundation.md) | Kế hoạch chi tiết cho foundation và màn mẫu có dữ liệu mô phỏng |
 | [MW-01A receipt](acceptance/MW-01A.md) | Phạm vi mô phỏng, kết quả kiểm chứng, Owner acceptance và closeout |
 | [MW-BE-01 receipt](acceptance/MW-BE-01.md) | Backend companion đã merge, provenance, quyền trial, Main CI và giới hạn |
+| [MW-01B receipt](acceptance/MW-01B.md) | Client live, Caddy dev, kiểm chứng đọc dữ liệu, session và phạm vi kho |
 | [Documentation baseline](acceptance/MW-00.md) | Phạm vi đối chiếu và kiểm tra cho commit tài liệu |
 
 ## Cách đọc trạng thái

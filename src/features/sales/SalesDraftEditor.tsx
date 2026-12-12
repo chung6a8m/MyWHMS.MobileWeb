@@ -6,34 +6,23 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { useMobile, useQueryScope, useSession } from '../../app/gateway-context'
 import { calendarDate } from '../../shared/api/contracts'
-import type { OrderDetails, OrderLineView, ProductOption, SaveAck } from '../../shared/api/contracts'
+import type { OrderDetails, ProductOption, SaveAck } from '../../shared/api/contracts'
 import { nextLineId } from '../../shared/api/decimal-input'
 import { useMessages } from '../../shared/i18n/messages'
 import { Panel } from '../../shared/ui/Panel'
 import { ReadState } from '../../shared/ui/ReadState'
 import { CustomerPicker } from '../lookups/CustomerPicker'
 import { ProductPicker } from '../lookups/ProductPicker'
-import { blankDraft, createPayload } from './draft-form'
+import { blankDraft, canStartDraft, createPayload } from './draft-form'
 import type { DraftForm } from './draft-form'
 import type { DraftSnapshot, DraftSubmission } from './draft-state'
+import { LineFacts } from './LineFacts'
 import { SalesLineEditor } from './SalesLineEditor'
 import { StatusChip } from './SalesOrderList'
 import { useOrder } from './use-order'
 import { useSaveDraft } from './use-save-draft'
 
 type DraftPanel = { kind: 'warehouse' | 'customer' | 'product' | 'compare' } | { kind: 'line'; lineId: string }
-
-function LineFacts({ line }: { line: OrderLineView }) {
-  const t = useMessages()
-  return <>
-    <strong>{line.ProductName}</strong>
-    <small>{line.UnitName}</small>
-    <dl className="line-values">
-      <div><dt>{t.quantity}</dt><dd>{line.Quantity}</dd></div>
-      <div><dt>{t.price}</dt><dd>{line.UnitPrice}</dd></div>
-    </dl>
-  </>
-}
 
 function CompareOrder({ id }: { id: string }) {
   const result = useOrder(id, { compare: true })
@@ -54,11 +43,13 @@ function CompareOrder({ id }: { id: string }) {
 export function SalesDraftEditor({ initial, readFailed = false }: { initial: OrderDetails | null; readFailed?: boolean }) {
   const t = useMessages()
   const { context } = useSession()
-  const { memory } = useMobile()
+  const { gateway, memory } = useMobile()
+  const live = gateway.mode === 'live'
   const userId = context?.UserId ?? ''
   const draftId = initial?.summary.Id ?? 'new'
-  const canEdit = Boolean(context?.Capabilities[initial ? 'CanUpdateSalesDraft' : 'CanCreateSalesDraft'])
-    && !initial?.unsupported.length
+  const canEdit = initial
+    ? !live && Boolean(context?.Capabilities.CanUpdateSalesDraft) && !initial.unsupported.length
+    : canStartDraft(context, live)
   const [remembered] = useState(() => canEdit ? memory.read(userId, draftId) : undefined)
   const permittedWarehouse = !remembered?.form.warehouseId ||
     context?.Warehouses.some(warehouse => warehouse.Id === remembered.form.warehouseId)
@@ -66,20 +57,20 @@ export function SalesDraftEditor({ initial, readFailed = false }: { initial: Ord
     <section aria-labelledby="draft-heading">
       <Link className="back-link" to="/sales/orders"><span aria-hidden="true">‹</span> {t.back}</Link>
       <div className="page-heading">
-        <h1 id="draft-heading">{initial ? t.order + ' ' + initial.summary.Number : t.newDraft}</h1>
+        <h1 id="draft-heading">{initial ? t.order + ' ' + initial.summary.Number : live ? t.previewDraft : t.newDraft}</h1>
         <StatusChip state={initial?.summary.State ?? 1} />
       </div>
-      {!permittedWarehouse ? <p role="alert">{t.scope}</p> : (
+      {live && !initial && !canEdit ? <p role="alert">{t.forbidden}</p> : !permittedWarehouse ? <p role="alert">{t.scope}</p> : (
         <DraftFormBody initial={initial} canEdit={canEdit} readFailed={readFailed}
-          userId={userId} draftId={draftId} remembered={remembered} />
+          userId={userId} draftId={draftId} remembered={remembered} live={live} />
       )}
     </section>
   )
 }
 
-function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remembered }: {
+function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remembered, live }: {
   initial: OrderDetails | null; canEdit: boolean; readFailed: boolean; userId: string; draftId: string
-  remembered?: DraftSnapshot
+  remembered?: DraftSnapshot; live: boolean
 }) {
   const t = useMessages()
   const ids = useId()
@@ -233,7 +224,7 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
   }
 
   async function submit() {
-    if (!canChangeDraft() || activePanel.current || conflict) return
+    if (live || !canChangeDraft() || activePanel.current || conflict) return
     setNotice('')
     const form = getValues()
     if (!form.warehouseId || !form.customer || !calendarDate.safeParse(form.orderDate).success) {
@@ -298,6 +289,7 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
       {!canEdit && <div className="read-only" role="status"><strong>{t.readOnly}</strong>
         {initial?.unsupported.map(reason => <span key={reason}>{restrictions[reason]}</span>)}
       </div>}
+      {live && !initial && canEdit && <p className="read-only">{t.previewDraftHelp}</p>}
       <form className="draft-form" onSubmit={event => { event.preventDefault(); void submit() }}
         inert={panelVisible || undefined}>
         <fieldset className="surface" disabled={frozen}>
@@ -344,7 +336,7 @@ function DraftFormBody({ initial, canEdit, readFailed, userId, draftId, remember
           {(notice || saveError) && <p className="field-error" role="alert">{notice || saveError}</p>}
           {unknown && <div className="outcome" role="alert"><strong>{t.unknown}</strong><p>{t.reconcile}</p></div>}
           {initial && conflict && <Button onClick={event => openPanel(event, { kind: 'compare' })}>{t.reviewCurrent}</Button>}
-          {canEdit && <Button type="submit" color="primary" block disabled={frozen || conflict}>
+          {canEdit && !live && <Button type="submit" color="primary" block disabled={frozen || conflict}>
             {saving ? t.saving : t.save}
           </Button>}
           {canEdit && <small>{t.discardHelp}</small>}

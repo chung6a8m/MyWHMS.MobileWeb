@@ -42,8 +42,8 @@ Các ca dưới đây bổ sung tiêu chí cho gate, không yêu cầu chạy m�
 |---|---|
 | MW-00 | DOCUMENTED cho bộ hồ sơ; không có runtime PASS. |
 | MW-01A | **OWNER_ACCEPTED / CLOSED** trong phạm vi demo; MW-G01, phần mô phỏng của G04/G06/G07/G08 và routing Vite của G02. [Closeout và provenance](MW-01A.md#closeout--2026-12-12). Bằng chứng API thật thuộc các increment tích hợp. |
-| MW-BE-01 | **OWNER_ACCEPTED / MERGED**, LOCAL_VERIFIED cho backend trial và PR CI VERIFIED; Main CI đang kiểm tra. [Receipt](MW-BE-01.md). Có bằng chứng một phần G03/G04/G05/G10, không nâng gate tích hợp đầy đủ. |
-| MW-01B | Live client, Caddy dev, bootstrap/lookups và account cache: G02/G03/G04/G05. Chưa triển khai; phụ thuộc closeout backend. |
+| MW-BE-01 | **OWNER_ACCEPTED / MERGED**, LOCAL_VERIFIED cho backend trial, PR CI và Main CI VERIFIED. Có bằng chứng backend cho một phần G03/G04/G05/G10. [Receipt](MW-BE-01.md). |
+| MW-01B | Client live, Caddy dev, Bootstrap, List/Retrieve, lookups và account cache trong phạm vi đọc của G02/G03/G04/G05. [Receipt](MW-01B.md). |
 | MW-01C | Draft thật và recovery: G04/G05/G06/G07; chạy lại G03 khi auth/session thay đổi. |
 | MW-01D | Bản build qua Caddy, laptop/thiết bị và release: G02/G08/G09; smoke lại G03/G06/G07 trên artifact bàn giao. |
 | MW-02 / MW-03 | Confirm và durable drafts/PWA là increment sau; phải bổ sung acceptance trước triển khai. |

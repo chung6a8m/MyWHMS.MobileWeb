@@ -116,11 +116,16 @@ fieldset { padding: 0; margin: 0; min-inline-size: 0; border: 0; }
   background: var(--surface);
 }
 .state-card, .read-state { display: grid; align-items: start; justify-items: start; gap: 12px; }
+.session-login, .session-login label { display: grid; gap: 8px; }
+.session-login { width: min(100%, 24rem); }
+.session-login input { min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; padding-inline: 11px; }
 .read-state { padding: 10px 0; }
 .read-state .adm-spin-loading { --size: 25px; }
 .header-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }
 .field { display: grid; gap: 5px; min-width: 0; }
 .field label, .field > span { font-weight: 650; font-size: .87rem; }
+.order-facts dt { font-weight: 650; font-size: .87rem; }
+.order-facts dd { margin: 0; overflow-wrap: anywhere; }
 .field .adm-input {
   min-height: 44px;
   border: 1px solid #cfdcd4;
