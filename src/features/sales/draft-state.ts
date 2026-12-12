@@ -24,6 +24,7 @@ export function createDraftMemory() {
   const entries = new Map<string, DraftSnapshot>()
   const unconfirmed = new Set<string>()
   const actions = new Map<string, OrderActionAttempt>()
+  const deliveryReviews = new Set<string>()
   const listeners = new Set<() => void>()
   const notify = () => listeners.forEach(listener => listener())
   const key = (userId: string, draftId: string) => JSON.stringify([userId, draftId])
@@ -43,6 +44,15 @@ export function createDraftMemory() {
       const orderKey = key(userId, orderId)
       if (attempt) actions.set(orderKey, attempt)
       else actions.delete(orderKey)
+      notify()
+    },
+    needsDeliveryReview(userId: string, orderId: string) {
+      return deliveryReviews.has(key(userId, orderId))
+    },
+    setDeliveryReview(userId: string, orderId: string, required: boolean) {
+      const orderKey = key(userId, orderId)
+      if (required) deliveryReviews.add(orderKey)
+      else deliveryReviews.delete(orderKey)
       notify()
     },
     read(userId: string, draftId: string) {

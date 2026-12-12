@@ -26,3 +26,5 @@ try {
 Runner tạo kho, hàng hóa, khách hàng và đơn tổng hợp riêng cho mỗi lượt. Tồn ban đầu đi qua StockAdjustment Create/Confirm/Post. Sau từng lệnh vòng đời, SQL chỉ đọc đối chiếu tồn, reservation claim và số dòng ledger. Giữ dữ liệu trial sau kiểm chứng. Có thể đặt `MW02_SCREENSHOT` là đường dẫn ngoài repo để lưu ảnh dialog bằng dữ liệu tổng hợp. Dừng Vite và Caddy do lần kiểm chứng khởi động khi hoàn tất.
 
 Ca thất lạc ACK để backend hoàn tất lệnh rồi ngắt response tại trình duyệt. Ca hết phiên dùng đồng hồ của fixture host. Bộ `npm run test:e2e:live` dùng HTTP fixture riêng để thử offline, ACK sai cấu trúc và ACK đến muộn sau khi đổi tài khoản. [Ca và kết quả MW-02](../../../docs/acceptance/MW-02.md).
+
+Runner cũng kiểm chứng F06-01 bằng cách đổi `Physical` của một sản phẩm tổng hợp sau khi mở đơn Nháp. F06-02 mở phiếu giao sau lần Retrieve đầu và chèn một lượt Retrieve 503 tại trình duyệt. Response từ chối lệnh, các lượt Retrieve thành công và đối chiếu tồn dùng backend và LocalDB thật.

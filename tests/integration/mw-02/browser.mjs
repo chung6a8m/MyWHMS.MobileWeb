@@ -204,19 +204,59 @@ try {
   record('MW02-CONFIRM', { ...document(confirmed), total: confirmed.Total, reserved: '2.125000', commands: 1 })
 
   await page.setViewportSize({ width: 390, height: 844 })
+  await expect(button('Đóng đơn')).toBeEnabled()
+  await expect(button('Hủy đơn')).toBeEnabled()
+  assert.equal((await retrieve(first.Id)).HasOpenDeliveries, false)
+  await button('Đóng đơn').click()
   const delivery = await admin('Sales/SalesDelivery/Create', { SalesOrderId: first.Id, DocumentDate: date,
     Lines: [{ LineId: '1', SalesOrderLineId: '1', UnitMeasureId: unit, Quantity: '1' }] })
-  await page.reload()
+  const beforeDeliveryRejection = commands.length
+  const rejectedClose = page.waitForResponse('**/Services/' + sales + 'Close')
+  await continueAction.click()
+  const closeResponse = await rejectedClose
+  assert.equal(closeResponse.status(), 400)
+  await denied(closeResponse, 'SalesOrderPendingDeliveries')
+  const deliveryNotice = buttons.getByRole('alert').filter({ hasText: 'phiếu giao đang mở' })
+  await expect(deliveryNotice).toBeVisible()
   await expect(button('Đóng đơn')).toBeDisabled()
   await expect(button('Hủy đơn')).toBeDisabled()
-  assert.equal((await retrieve(first.Id)).HasOpenDeliveries, true)
+  const withDelivery = await retrieve(first.Id)
+  assert.equal(withDelivery.HasOpenDeliveries, true)
+  assert.deepEqual(document(withDelivery.Entity), document(confirmed))
+  balance('2.125000')
   for (const action of ['Close', 'Cancel']) await denied(await user(action, document(confirmed)), 'SalesOrderPendingDeliveries')
+
+  const orderRetrievePath = '**/Services/' + sales + 'Retrieve'
+  await page.route(orderRetrievePath, route => route.fulfill({ status: 503 }))
+  await button('Xem bản hiện tại').click()
+  await expect(status('Không tải được dữ liệu')).toBeVisible()
+  await expect(button('Đóng đơn')).toBeDisabled()
+  await expect(button('Hủy đơn')).toBeDisabled()
+  await page.unroute(orderRetrievePath)
+  const openDeliveryRetrieve = page.waitForResponse(orderRetrievePath)
+  await button('Xem bản hiện tại').click()
+  assert.equal((await ok(await openDeliveryRetrieve)).HasOpenDeliveries, true)
+  await expect(button('Xem bản hiện tại')).toBeEnabled()
+  await expect(status('Không tải được dữ liệu')).toHaveCount(0)
+  await expect(button('Đóng đơn')).toBeDisabled()
+  await expect(button('Hủy đơn')).toBeDisabled()
+
   await admin('Sales/SalesDelivery/Cancel', document(delivery))
   await button('Xem bản hiện tại').click()
+  await expect(button('Đóng đơn')).toBeEnabled()
+  await expect(button('Hủy đơn')).toBeEnabled()
+  await expect(deliveryNotice).toHaveCount(0)
+  assert.deepEqual(document((await retrieve(first.Id)).Entity), document(confirmed))
+  assert.equal(commands.length - beforeDeliveryRejection, 1)
   await act('Đóng đơn')
   await expect(status('Đã đóng')).toBeVisible()
   balance('0.000000')
-  assert.deepEqual([(await retrieve(first.Id)).Entity.State, (await retrieve(first.Id)).Entity.Revision], [3, '3'])
+  const closed = (await retrieve(first.Id)).Entity
+  assert.deepEqual([closed.State, closed.Revision], [3, '3'])
+  assert.equal(commands.length - beforeDeliveryRejection, 2)
+  record('F06-02', { id: first.Id, rejectedRevision: confirmed.Revision, finalRevision: closed.Revision,
+    rejectedCode: 'SalesOrderPendingDeliveries', rejectedHttpStatus: closeResponse.status(), injectedRetrieveStatus: 503,
+    blockedOnFailedAndOpenRetrieve: true, clearedOnSuccessfulRetrieve: true, commandsBeforeManualClose: 1 })
 
   const cancelledDraft = await order([line('1')])
   await open(cancelledDraft)
@@ -231,6 +271,38 @@ try {
   balance('0.000000')
   record('MW02-FINISH', { closed: first.Id, cancelledDraft: cancelledDraft.Id, cancelledConfirmed: cancelledConfirmed.Id,
     blockedWithOpenDelivery: ['Close', 'Cancel'], finalReserved: '0.000000', ledgerRows: 1 })
+
+  const reclassifiedProduct = await addProduct('Reclassified product')
+  const rejectedDraft = await order([line('1'), line('1', reclassifiedProduct, '2')])
+  await open(rejectedDraft)
+  await expect(page.getByRole('button', { name: 'Lưu nháp' })).toBeEnabled()
+  await button('Xác nhận đơn').click()
+  await admin('MasterData/Product/Update', { EntityId: reclassifiedProduct, Entity: { Physical: false } })
+  const beforeProductRejection = commands.length
+  const rejectedConfirm = page.waitForResponse('**/Services/' + sales + 'Confirm')
+  await continueAction.click()
+  const confirmResponse = await rejectedConfirm
+  assert.equal(confirmResponse.status(), 400)
+  await denied(confirmResponse, 'ProductNotPhysical')
+  await expect(buttons.getByRole('alert')).toContainText('Đơn có sản phẩm phi vật lý')
+  await expect(status('Chưa rõ kết quả thao tác')).toHaveCount(0)
+  await expect(status('Đã thực hiện thao tác')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Lưu nháp' })).toBeEnabled()
+  const afterRejection = (await retrieve(rejectedDraft.Id)).Entity
+  assert.deepEqual([afterRejection.State, afterRejection.Revision], [1, rejectedDraft.Revision])
+  assert.equal(afterRejection.Total ?? null, null)
+  balance('0.000000')
+  claim(rejectedDraft.Id, '0')
+  assert.equal(commands.length - beforeProductRejection, 1)
+  await act('Hủy đơn')
+  await expect(status('Đã hủy')).toBeVisible()
+  const afterCancel = (await retrieve(rejectedDraft.Id)).Entity
+  assert.deepEqual([afterCancel.State, afterCancel.Revision], [4, '2'])
+  assert.deepEqual(commands.at(-1).postDataJSON(), document(rejectedDraft))
+  assert.equal(commands.length - beforeProductRejection, 2)
+  record('F06-01', { id: rejectedDraft.Id, rejectedCode: 'ProductNotPhysical', rejectedHttpStatus: confirmResponse.status(),
+    rejectedRevision: afterRejection.Revision, reservationClaimsAfterRejection: 0, reservedAfterRejection: '0.000000',
+    commandsBeforeManualCancel: 1, finalRevision: afterCancel.Revision })
 
   const short = await order([line('1'), line('1', unstocked, '2')])
   await open(short)

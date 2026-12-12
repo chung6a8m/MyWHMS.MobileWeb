@@ -11,7 +11,7 @@ const summary = {
 }
 
 async function fixture(page: Page, command: (route: Route) => Promise<void>) {
-  const state = { account: '42', order: summary, deliveries: false }
+  const state = { account: '42', order: summary, deliveries: false, failRetrieve: false }
   const writes: unknown[] = []
   await page.route('**/Services/Mobile/V1/Bootstrap', route => {
     const expected = route.request().headers()['x-mywhms-account']
@@ -29,11 +29,14 @@ async function fixture(page: Page, command: (route: Route) => Promise<void>) {
   await page.route('**/Services/Sales/SalesOrder/*', async route => {
     const action = new URL(route.request().url()).pathname.split('/').at(-1)
     if (action === 'List') return route.fulfill({ json: { Entities: [state.order], TotalCount: 1 } })
-    if (action === 'Retrieve') return route.fulfill({ json: {
-      Entity: state.order, HasOpenDeliveries: state.deliveries,
-      Lines: [{ LineId: '1', ProductId: 11, ProductName: 'Hàng thử', UnitMeasureId: 2, UnitName: 'Cái',
-        Quantity: '1.000000', UnitPrice: '9.000000' }],
-    } })
+    if (action === 'Retrieve') {
+      if (state.failRetrieve) return route.fulfill({ status: 502 })
+      return route.fulfill({ json: {
+        Entity: state.order, HasOpenDeliveries: state.deliveries,
+        Lines: [{ LineId: '1', ProductId: 11, ProductName: 'Hàng thử', UnitMeasureId: 2, UnitName: 'Cái',
+          Quantity: '1.000000', UnitPrice: '9.000000' }],
+      } })
+    }
     writes.push(route.request().postDataJSON())
     await command(route)
   })
@@ -121,4 +124,81 @@ test('a late ACK cannot become success or share the outcome lock after an accoun
   } finally {
     deliverAck()
   }
+})
+
+test('a definite Confirm rejection keeps the same draft editable and allows an explicit Cancel', async ({ page }) => {
+  const { state, writes } = await fixture(page, route => {
+    if (route.request().url().endsWith('/Confirm')) {
+      return route.fulfill({ status: 400, json: { Error: { Code: 'ProductNotPhysical' } } })
+    }
+    state.order = { ...summary, Revision: nextRevision, State: 4 }
+    return route.fulfill({ json: { Id: id, Revision: nextRevision, State: 4 } })
+  })
+  await page.goto(detail)
+  const actions = page.getByRole('region', { name: 'Thao tác đơn' })
+  const confirm = async (label: string) => {
+    await actions.getByRole('button', { name: label }).click()
+    await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click()
+  }
+  await confirm('Xác nhận đơn')
+  await expect(actions.getByRole('alert')).toContainText('Đơn có sản phẩm phi vật lý')
+  await expect(page.getByText('Chưa rõ kết quả thao tác')).toHaveCount(0)
+  await expect(page.getByText('Đã thực hiện thao tác')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Lưu nháp' })).toBeEnabled()
+  expect(writes).toEqual([{ Id: id, Revision: firstRevision }])
+
+  await confirm('Hủy đơn')
+  await expect(page.getByText('Đã hủy', { exact: true })).toBeVisible()
+  expect(writes).toEqual([{ Id: id, Revision: firstRevision }, { Id: id, Revision: firstRevision }])
+})
+
+test('a delivery that opens after Retrieve blocks both finish actions until a fresh clear Retrieve', async ({ page }) => {
+  const { state, writes } = await fixture(page, route => {
+    if (state.deliveries) {
+      return route.fulfill({ status: 400, json: { Error: { Code: 'SalesOrderPendingDeliveries' } } })
+    }
+    state.order = { ...summary, Revision: nextRevision, State: 3 }
+    return route.fulfill({ json: { Id: id, Revision: nextRevision, State: 3 } })
+  })
+  state.order = { ...summary, State: 2 }
+  await page.goto(detail)
+  const actions = page.getByRole('region', { name: 'Thao tác đơn' })
+  const close = actions.getByRole('button', { name: 'Đóng đơn' })
+  const cancel = actions.getByRole('button', { name: 'Hủy đơn' })
+  const review = actions.getByRole('button', { name: 'Xem bản hiện tại' })
+  const continueAction = page.getByRole('button', { name: 'Tiếp tục', exact: true })
+  await expect(cancel).toBeEnabled()
+  await close.click()
+  state.deliveries = true
+  await continueAction.click()
+  await expect(actions.getByRole('alert')).toContainText('phiếu giao đang mở')
+  await expect(close).toBeDisabled()
+  await expect(cancel).toBeDisabled()
+  expect(writes).toHaveLength(1)
+
+  await page.getByRole('link', { name: 'Về danh sách đơn' }).click()
+  await page.getByRole('link', { name: /MW02-01/ }).click()
+  await expect(actions.getByRole('alert')).toContainText('phiếu giao đang mở')
+  state.failRetrieve = true
+  await review.click()
+  await expect(page.getByText('Không tải được dữ liệu', { exact: true })).toBeVisible()
+  await expect(close).toBeDisabled()
+  await expect(cancel).toBeDisabled()
+  state.failRetrieve = false
+  await review.click()
+  await expect(review).toBeEnabled()
+  await expect(page.getByText('Không tải được dữ liệu', { exact: true })).toHaveCount(0)
+  await expect(close).toBeDisabled()
+  await expect(cancel).toBeDisabled()
+  expect(writes).toHaveLength(1)
+
+  state.deliveries = false
+  await review.click()
+  await expect(close).toBeEnabled()
+  await expect(cancel).toBeEnabled()
+  expect(writes).toHaveLength(1)
+  await close.click()
+  await continueAction.click()
+  await expect(page.getByText('Đã đóng', { exact: true })).toBeVisible()
+  expect(writes).toEqual([{ Id: id, Revision: firstRevision }, { Id: id, Revision: firstRevision }])
 })

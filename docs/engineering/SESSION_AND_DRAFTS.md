@@ -66,6 +66,8 @@ Confirm, Cancel và Close dùng cùng preflight, account header và CSRF như l�
 
 ACK hợp lệ cho phép báo đã thực hiện lệnh, rồi chờ Retrieve revision mới. Khi thiếu ACK hợp lệ hoặc context đã đổi sau dispatch, giữ khóa trong tab và cho người dùng tải lại bản hiện tại. Revision tăng chứng minh revision đã gửi hết hiệu lực và cho phép thao tác mới theo bản server. Trạng thái hiện tại vẫn có thể là kết quả của một thao tác đồng thời khác. Nếu revision chưa tăng hoặc Retrieve lỗi, giữ khóa. Reconnect và xác thực lại chỉ tải dữ liệu, không gửi lại lệnh. Sau reload hoặc đóng trang, lần truy cập mới lấy bản đã lưu từ server.
 
+`SalesOrderPendingDeliveries` khóa riêng Hủy và Đóng của tài khoản và đơn đó trong tab, kể cả khi bản đã đọc trước đó chưa có phiếu giao. Người dùng phải tải bản hiện tại. Retrieve thành công với `HasOpenDeliveries: false` mở lại các lệnh phù hợp kể cả khi revision đơn giữ nguyên. Khi đọc lỗi hoặc phiếu giao vẫn mở, khóa tiếp tục có hiệu lực. Người dùng chủ động gửi lệnh tiếp theo.
+
 [ux]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/docs/engineering/WHMS-UX-01-SESSION.md
 [startup]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Initialization/Startup.cs
 [filter]: https://github.com/chung6a8m/MyWHMS/blob/4609ccafcf424718c17a11169769c552f1392ed1/src/MyWHMS.Web/Modules/Common/Authentication/SessionRequestFilter.cs

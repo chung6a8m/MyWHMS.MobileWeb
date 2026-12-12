@@ -32,7 +32,8 @@ function SalesOrderDetail({ orderId }: { orderId: string }) {
   return <>
     {result.isRefetchError && <div className="state-card">
       <p>{editable ? t.staleOrder : t.staleOrderReadOnly}</p>
-      <ReadState pending={result.isFetching} error={result.error} retry={() => void result.refetch()} />
+      <ReadState pending={result.isFetching} error={result.error}
+        retry={() => void (actions.deliveryReviewRequired ? actions.review() : result.refetch())} />
     </div>}
     {editable ? <SalesDraftEditor initial={result.data} readFailed={result.isRefetchError} actionLocked={actions.locked} />
       : <>

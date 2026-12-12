@@ -15,11 +15,13 @@ export function SalesOrderActions({ order, context, state, loading, readFailed }
   const labels = { Confirm: t.confirmOrder, Cancel: t.cancelOrder, Close: t.closeOrder }
   const available = actions.filter(action => orderActionRules[action].from.includes(order.summary.State) &&
     context?.Permissions.includes(orderActionRules[action].permission))
-  const { attempt, draftWork, locked, notice, perform, review } = state
+  const { attempt, draftWork, deliveryReviewRequired, locked, notice, perform, review } = state
   if (!available.length && !attempt && !notice) return null
-  const deliveryBlocked = order.hasOpenDeliveries !== false && available.some(action => action !== 'Confirm')
+  const deliveryBlocked = (deliveryReviewRequired || order.hasOpenDeliveries !== false) &&
+    available.some(action => action !== 'Confirm')
   const messages: Partial<Record<NonNullable<typeof notice>, string>> = {
-    Offline: t.actionOffline, InsufficientAvailableStock: t.actionStock, SalesOrderPendingDeliveries: t.actionDeliveries,
+    Offline: t.actionOffline, InsufficientAvailableStock: t.actionStock,
+    ProductNotPhysical: t.actionNonPhysical, SalesAmountOverflow: t.actionAmount, InventoryBusy: t.actionInventoryBusy,
     SalesOrderActionBlocked: t.actionLocked, NotFound: t.notFound, revisionAdvanced: t.actionRevisionAdvanced,
   }
   const error = notice ? messages[notice] ?? t.actionRejected : undefined
@@ -30,7 +32,7 @@ export function SalesOrderActions({ order, context, state, loading, readFailed }
         onClick={() => void perform(action)}>{labels[action]}</Button>)}
     </div>
     {draftWork && available.length > 0 && <p>{t.actionDraftWork}</p>}
-    {deliveryBlocked && notice !== 'SalesOrderPendingDeliveries' && <p>{t.actionDeliveries}</p>}
+    {deliveryBlocked && <p role={deliveryReviewRequired ? 'alert' : undefined}>{t.actionDeliveries}</p>}
     {error && <p role={notice === 'revisionAdvanced' ? 'status' : 'alert'}>{error}</p>}
     {locked && (!attempt || attempt.phase === 'pending') && <p role="status">{t.actionRunning}</p>}
     {attempt?.phase === 'unknown' && <div className="outcome" role="alert">
@@ -40,7 +42,7 @@ export function SalesOrderActions({ order, context, state, loading, readFailed }
     </div>}
     {attempt?.phase === 'conflict' && <p role="alert">{t.actionConflict}</p>}
     {attempt?.phase === 'acknowledged' && <p role="status">{t.actionRefreshing}</p>}
-    {(attempt ? attempt.phase !== 'pending' : deliveryBlocked || notice === 'SalesOrderPendingDeliveries') &&
+    {(attempt ? attempt.phase !== 'pending' : deliveryBlocked) &&
       <Button disabled={loading || locked && !attempt} onClick={() => void review()}>
       {t.reviewCurrent}
     </Button>}

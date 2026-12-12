@@ -166,10 +166,37 @@ describe('mobile-v1 live transport (MyWHMS a4e97dcf contract fixtures)', () => {
     }
   })
 
-  it.each(['InsufficientAvailableStock', 'SalesOrderPendingDeliveries'] as const)('keeps %s as a definite business rejection', async code => {
+  it.each([
+    ['Confirm', 'ProductNotPhysical', 'ProductNotPhysical'],
+    ['Confirm', 'SalesAmountOverflow', 'SalesAmountOverflow'],
+    ['Confirm', 'InsufficientAvailableStock', 'InsufficientAvailableStock'],
+    ['Close', 'SalesOrderPendingDeliveries', 'SalesOrderPendingDeliveries'],
+    ['Cancel', 'InventoryBusy', 'InventoryBusy'],
+    ['Confirm', 'UnknownProductUnit', 'ValidationError'],
+    ['Confirm', 'InvalidInputQuantity', 'ValidationError'],
+    ['Confirm', 'InvalidConversionFactor', 'ValidationError'],
+    ['Confirm', 'BaseQuantityOverflow', 'ValidationError'],
+    ['Confirm', 'InexactBaseQuantity', 'ValidationError'],
+    ['Confirm', 'InvalidReservation', 'ValidationError'],
+    ['Confirm', 'InventoryBaseUnitMismatch', 'ValidationError'],
+    ['Close', 'InventoryReservationNotFound', 'ValidationError'],
+    ['Cancel', 'InventoryReservationConflict', 'ValidationError'],
+    ['Confirm', 'InvalidSalesOrder', 'ValidationError'],
+    ['Cancel', 'InvalidRequest', 'ValidationError'],
+  ] as const)('treats %s HTTP 400 %s as a definite rejection', async (action, code, expected) => {
     document.cookie = 'CSRF-TOKEN=lifecycle; Path=/'
     const fetch = stub(data({ Error: { Code: code } }, 400))
-    await expect(liveGateway.actOnOrder!('Confirm', { Id: order.Id, Revision: '5' }, context)).rejects.toMatchObject({ code })
+    await expect(liveGateway.actOnOrder!(action, { Id: order.Id, Revision: '5' }, context)).rejects.toMatchObject({ code: expected })
     expect(fetch).toHaveBeenCalledTimes(1)
   })
+
+  it.each([[400, 'UnmappedBusinessError'], [502, 'ProductNotPhysical']] as const)(
+    'keeps an ambiguous HTTP %s %s outcome unknown', async (status, Code) => {
+      document.cookie = 'CSRF-TOKEN=lifecycle; Path=/'
+      const fetch = stub(data({ Error: { Code } }, status))
+      await expect(liveGateway.actOnOrder!('Confirm', { Id: order.Id, Revision: '5' }, context))
+        .rejects.toMatchObject({ code: 'OutcomeUnknown' })
+      expect(fetch).toHaveBeenCalledTimes(1)
+    },
+  )
 })

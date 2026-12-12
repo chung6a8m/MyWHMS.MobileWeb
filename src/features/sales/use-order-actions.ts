@@ -15,6 +15,7 @@ import type { useOrder } from './use-order'
 type Attempt = OrderActionAttempt & { phase: 'pending' }
 const knownRejections = new Set<ErrorCode>([
   'ValidationError', 'NotFound', 'InsufficientAvailableStock', 'SalesOrderPendingDeliveries',
+  'ProductNotPhysical', 'SalesAmountOverflow', 'InventoryBusy',
 ])
 
 export function useOrderActions(orderId: string, result: ReturnType<typeof useOrder>) {
@@ -26,6 +27,7 @@ export function useOrderActions(orderId: string, result: ReturnType<typeof useOr
   const t = useMessages()
   const attempt = useSyncExternalStore(memory.subscribe, () => memory.orderAction(userId, orderId))
   const draftWork = useSyncExternalStore(memory.subscribe, () => memory.hasDraftWork(userId, orderId))
+  const deliveryReviewRequired = useSyncExternalStore(memory.subscribe, () => memory.needsDeliveryReview(userId, orderId))
   const [running, setRunning] = useState(false)
   const [notice, setNotice] = useState<ErrorCode | 'revisionAdvanced'>()
   const busy = useRef(false)
@@ -58,7 +60,8 @@ export function useOrderActions(orderId: string, result: ReturnType<typeof useOr
       if (!verified.Warehouses.some(warehouse => warehouse.Id === current.summary.WarehouseId)) {
         throw new GatewayError('WarehouseScopeDenied')
       }
-      if (sent.action !== 'Confirm' && current.hasOpenDeliveries !== false) {
+      if (sent.action !== 'Confirm' &&
+          (memory.needsDeliveryReview(userId, orderId) || current.hasOpenDeliveries !== false)) {
         throw new GatewayError('SalesOrderPendingDeliveries')
       }
       if (!mounted.current || !gateway.actOnOrder || memory.orderAction(userId, orderId) ||
@@ -73,6 +76,7 @@ export function useOrderActions(orderId: string, result: ReturnType<typeof useOr
   async function perform(action: OrderAction) {
     if (busy.current || !currentRevision || result.isFetching || !session.isCurrentGeneration(generation) ||
         memory.orderAction(userId, orderId) || memory.hasDraftWork(userId, orderId)) return
+    if (action !== 'Confirm' && memory.needsDeliveryReview(userId, orderId)) return
     busy.current = true
     const sent: Attempt = { action, revision: currentRevision, phase: 'pending' }
     const [title, content] = {
@@ -108,6 +112,9 @@ export function useOrderActions(orderId: string, result: ReturnType<typeof useOr
         memory.setOrderAction(userId, orderId, { ...sent, phase: 'unknown' })
       } else if (current && code === 'SalesOrderRevisionConflict') {
         memory.setOrderAction(userId, orderId, { ...sent, phase: 'conflict' })
+      } else if (current && code === 'SalesOrderPendingDeliveries') {
+        memory.setDeliveryReview(userId, orderId, true)
+        if (dispatched) memory.setOrderAction(userId, orderId)
       } else {
         if (dispatched) memory.setOrderAction(userId, orderId)
         if (current && reason) session.block(reason)
@@ -121,8 +128,12 @@ export function useOrderActions(orderId: string, result: ReturnType<typeof useOr
 
   async function review() {
     if (attempt?.phase === 'pending') return
-    const refreshed = await result.refetch()
+    // Cancel an older in-flight detail request so its delivery state cannot clear this block.
+    const refreshed = await result.refetch({ cancelRefetch: true })
     if (!refreshed.isSuccess || !session.isCurrentGeneration(generation)) return
+    if (deliveryReviewRequired && refreshed.data.hasOpenDeliveries === false) {
+      memory.setDeliveryReview(userId, orderId, false)
+    }
     if (!attempt) {
       if (mounted.current) setNotice(undefined)
       return
@@ -133,5 +144,5 @@ export function useOrderActions(orderId: string, result: ReturnType<typeof useOr
     if (mounted.current && attempt.phase === 'unknown') setNotice('revisionAdvanced')
   }
 
-  return { attempt, draftWork, locked: running || Boolean(attempt), notice, perform, review }
+  return { attempt, draftWork, deliveryReviewRequired, locked: running || Boolean(attempt), notice, perform, review }
 }
