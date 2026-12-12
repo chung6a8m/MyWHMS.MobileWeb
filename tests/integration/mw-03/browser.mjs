@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { release } from 'node:os'
 import process from 'node:process'
 import { createInterface } from 'node:readline'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, URL } from 'node:url'
 import { chromium, expect, request } from '@playwright/test'
 
 const input = createInterface({ input: process.stdin })
